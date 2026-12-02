@@ -122,7 +122,7 @@ class WorkoutService : Service() {
             .setContentIntent(Notifications.openApp(this))
             .setUsesChronometer(true)
             .setChronometerCountDown(resting != null)
-            .setWhen((resting ?: active.workout.startedAt).toEpochMilli())
+            .setWhen((resting ?: active.restedSince() ?: active.workout.startedAt).toEpochMilli())
         if (withSession) builder.setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken))
         return builder.build()
     }

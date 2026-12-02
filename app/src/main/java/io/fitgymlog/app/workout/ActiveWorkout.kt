@@ -13,6 +13,9 @@ data class RestClock(val left: Duration, val length: Duration) {
     val elapsed: Duration get() = (length - left).coerceAtLeast(Duration.ZERO)
 }
 
+/** After a rest ran its full length: the time since the set that started it, and the rest that was planned. */
+data class RestOvertime(val rested: Duration, val planned: Duration)
+
 /** What the band shows: the set just completed while resting, otherwise the next set of the focused exercise. */
 data class BandView(
     val exerciseId: String,
@@ -33,6 +36,8 @@ data class ActiveWorkout(
     val focus: Int = 0,
     val shownCompletedSet: SetRef? = null,
     val restEndsAt: Instant? = null,
+    /** When the last rest ran its full length; until the next set or a skip, the time rested keeps counting. */
+    val restRanOutAt: Instant? = null,
     val lastActivityAt: Instant = workout.startedAt,
 ) {
     val exercises: List<WorkoutExercise> get() = workout.exercises
@@ -83,13 +88,13 @@ data class ActiveWorkout(
         if (setAt(ref)?.isCompleted != false) return this
         val rest = exercises[ref.exerciseIndex].restSeconds
         val completed = updateSet(ref) { it.copy(completedAt = now, reps = it.reps ?: it.targetReps) }
-            .copy(focus = ref.exerciseIndex, shownCompletedSet = ref, lastActivityAt = now)
+            .copy(focus = ref.exerciseIndex, shownCompletedSet = ref, restRanOutAt = null, lastActivityAt = now)
         return if (rest > 0) completed.copy(restEndsAt = now.plusSeconds(rest.toLong())) else completed.restOver()
     }
 
     fun reopen(ref: SetRef): ActiveWorkout {
         if (setAt(ref)?.isCompleted != true) return this
-        val reopened = updateSet(ref) { it.copy(completedAt = null) }
+        val reopened = updateSet(ref) { it.copy(completedAt = null) }.copy(restRanOutAt = null)
         return if (shownCompletedSet == ref) reopened.copy(shownCompletedSet = null, restEndsAt = null) else reopened
     }
 
@@ -113,7 +118,10 @@ data class ActiveWorkout(
     fun focusExercise(index: Int): ActiveWorkout =
         if (index in exercises.indices) copy(focus = index, shownCompletedSet = null) else this
 
-    fun restOver(): ActiveWorkout = copy(restEndsAt = null, shownCompletedSet = null).focusedOnWork()
+    fun restOver(): ActiveWorkout = copy(restEndsAt = null, restRanOutAt = null, shownCompletedSet = null).focusedOnWork()
+
+    /** Like [restOver], so the band moves on to the next set, but the time rested keeps counting on the screens. */
+    fun restRanOut(): ActiveWorkout = restOver().copy(restRanOutAt = restEndsAt)
 
     private fun focusedOnWork(): ActiveWorkout {
         if (nextSetOf(focus) != null) return this
@@ -132,6 +140,18 @@ data class ActiveWorkout(
         return RestClock(
             left = Duration.between(now, endsAt).coerceAtLeast(Duration.ZERO),
             length = Duration.between(lastCompletedAt() ?: lastActivityAt, endsAt).coerceAtLeast(Duration.ZERO),
+        )
+    }
+
+    /** When the set was done whose rest ran its full length; null while a rest counts down or once the next set is done. */
+    fun restedSince(): Instant? = restRanOutAt?.let { lastCompletedAt() }
+
+    fun restOvertime(now: Instant): RestOvertime? {
+        val ranOutAt = restRanOutAt ?: return null
+        val since = restedSince() ?: return null
+        return RestOvertime(
+            rested = Duration.between(since, now).coerceAtLeast(Duration.ZERO),
+            planned = Duration.between(since, ranOutAt).coerceAtLeast(Duration.ZERO),
         )
     }
 

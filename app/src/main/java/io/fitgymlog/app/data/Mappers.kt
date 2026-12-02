@@ -43,6 +43,7 @@ fun WorkoutWithExercises.toActiveWorkout(): ActiveWorkout = ActiveWorkout(
         null
     },
     restEndsAt = workout.restEndsAt?.let(Instant::ofEpochMilli),
+    restRanOutAt = workout.restRanOutAt?.let(Instant::ofEpochMilli),
     lastActivityAt = Instant.ofEpochMilli(workout.lastActivityAt),
 )
 
@@ -80,6 +81,7 @@ fun ActiveWorkout.toGraph(): WorkoutGraph {
             shownExerciseIndex = shownCompletedSet?.exerciseIndex,
             shownSetIndex = shownCompletedSet?.setIndex,
             restEndsAt = restEndsAt?.toEpochMilli(),
+            restRanOutAt = restRanOutAt?.toEpochMilli(),
         ),
     )
 }

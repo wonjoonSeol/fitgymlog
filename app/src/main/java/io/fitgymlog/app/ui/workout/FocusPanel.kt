@@ -70,15 +70,12 @@ internal fun FocusPanel(
                 else -> Text(text.subtitle, style = NumberStyles.timer)
             }
         }
-        val endsAt = workout.restEndsAt
-        when {
-            endsAt != null -> RestBar(
-                workout = workout,
-                onAdjust = onAdjustRest,
-                onSkip = onSkipRest,
-            )
-            !view.isExerciseDone -> CompleteButton { workout.focusedNextSet()?.let(onComplete) }
-            workout.exercises.size > 1 -> NextExerciseButton(onNextExercise)
+        if (workout.restEndsAt != null || workout.restRanOutAt != null) RestBar(workout = workout, onAdjust = onAdjustRest, onSkip = onSkipRest)
+        if (workout.restEndsAt == null) {
+            when {
+                !view.isExerciseDone -> CompleteButton { workout.focusedNextSet()?.let(onComplete) }
+                workout.exercises.size > 1 -> NextExerciseButton(onNextExercise)
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text(stringResource(R.string.form_guide), style = MaterialTheme.typography.titleMedium)

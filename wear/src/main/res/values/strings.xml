@@ -23,6 +23,7 @@
     <string name="reps">reps</string>
     <string name="save">Save</string>
     <string name="rest_left">Rest %1$s</string>
+    <string name="rested">Rested %1$s</string>
     <string name="up_next">Next: %1$s</string>
     <string name="skip_rest">Skip</string>
     <string name="effort_question">How hard was it?</string>

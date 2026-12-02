@@ -30,7 +30,7 @@ internal fun ActiveWorkout.applyWatch(edit: WorkoutEdit, now: Instant): ActiveWo
         is WatchCommand.Log -> log(edit, now)
         is WatchCommand.Focus -> focusExercise(edit.exercise)
         is WatchCommand.AdjustRest -> adjustRest(Duration.ofSeconds(edit.seconds.toLong()), now)
-        WatchCommand.SkipRest -> if (restEndsAt == null) this else restOver()
+        WatchCommand.SkipRest -> if (restEndsAt == null && restRanOutAt == null) this else restOver()
     }
 
 private fun ActiveWorkout.log(command: WatchCommand.Log, now: Instant): ActiveWorkout {

@@ -46,7 +46,7 @@ class RestOverReceiver : BroadcastReceiver() {
             try {
                 var rested: ActiveWorkout? = null
                 container.workouts.update { current ->
-                    if (current.isRestDue(Instant.now().plus(ALARM_SLACK))) current.restOver().also { rested = it } else current
+                    if (current.isRestDue(Instant.now().plus(ALARM_SLACK))) current.restRanOut().also { rested = it } else current
                 }
                 rested?.let { Notifications.postRestOver(context, bandText(context, it, container.exercises::find, container.settings.settings.value.unit)) }
             } finally {

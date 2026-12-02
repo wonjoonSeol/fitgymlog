@@ -19,6 +19,7 @@
     <string name="reps">회</string>
     <string name="save">저장</string>
     <string name="rest_left">휴식 %1$s</string>
+    <string name="rested">쉰 시간 %1$s</string>
     <string name="up_next">다음: %1$s</string>
     <string name="skip_rest">건너뛰기</string>
     <string name="effort_question">얼마나 힘들었나요?</string>

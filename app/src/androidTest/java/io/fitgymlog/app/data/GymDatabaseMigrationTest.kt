@@ -143,7 +143,7 @@ class GymDatabaseMigrationTest {
             db.execSQL("INSERT INTO routine_exercise (id, routineId, position, exerciseId, sets, reps, weightKg, restSeconds) VALUES (1, 1, 0, 'squat_barbell', 3, 5, 60.0, 180)")
         }
 
-        helper.runMigrationsAndValidate(NAME, 5, true).close()
+        helper.runMigrationsAndValidate(NAME, 6, true).close()
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.databaseBuilder(context, GymDatabase::class.java, NAME).build()

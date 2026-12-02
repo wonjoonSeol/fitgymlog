@@ -53,6 +53,8 @@ data class WatchWorkout(
     val next: WatchSetRef? = null,
     val restEndsAtMillis: Long? = null,
     val restLengthMillis: Long? = null,
+    /** After a rest ran its full length, when the set before it was done, so the watch counts the time rested until the next set. */
+    val restedSinceMillis: Long? = null,
 ) {
     val setsDone: Int get() = exercises.sumOf { exercise -> exercise.sets.count { it.done } }
     val setsTotal: Int get() = exercises.sumOf { it.sets.size }

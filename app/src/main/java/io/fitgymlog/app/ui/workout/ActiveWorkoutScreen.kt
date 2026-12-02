@@ -239,7 +239,7 @@ fun ActiveWorkoutScreen(onBack: () -> Unit, onFinished: (Long?) -> Unit, onOpenE
             } else {
                 ReadableWidth { gutter -> workoutList(gutter) }
                 AnimatedVisibility(
-                    visible = workout.restEndsAt != null,
+                    visible = workout.restEndsAt != null || workout.restRanOutAt != null,
                     enter = slideInVertically { it * 2 },
                     exit = slideOutVertically { it * 2 },
                     modifier = Modifier.align(Alignment.BottomCenter),

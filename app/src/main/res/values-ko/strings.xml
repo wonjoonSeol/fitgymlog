@@ -121,6 +121,7 @@
     <string name="replace_exercise">운동 바꾸기</string>
     <string name="rest">휴식</string>
     <string name="rest_label">휴식 %1$s</string>
+    <string name="rest_ran_out_label">휴식 %1$s 끝</string>
     <string name="rest_off">끔</string>
     <string name="rest_over_title">휴식 끝</string>
     <string name="rest_timer">휴식 타이머</string>

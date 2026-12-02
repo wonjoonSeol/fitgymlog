@@ -10,6 +10,8 @@ Download: [latest release](https://github.com/wonjoonSeol/fitgymlog/releases/lat
 
 - Band remote through the music controls, and a rest-over buzz on the wrist
 - Plate-by-plate weight entry and a reps number pad
+- A rest timer that keeps counting once the rest is over, so the phone and the watch show how long you actually rested until
+  the next set
 - Cardio in minutes (treadmill with speed and incline, stair machine, bike, rower with distance), planned in routines, each saved to
   Health Connect as its own session, with the treadmill's speed and the distance covered
 - Ready-made programs (StrongLifts 5x5, full body, upper/lower, push/pull/legs), plus your own routines

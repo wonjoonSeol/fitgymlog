@@ -26,6 +26,7 @@ fun ExercisePage(
     workout: WatchWorkout,
     index: Int,
     restLeft: Long?,
+    rested: Long?,
     unreachable: Boolean,
     send: (WatchCommand) -> Unit,
     onEdit: (WatchSetRef) -> Unit,
@@ -45,6 +46,17 @@ fun ExercisePage(
                 FilledTonalButton(onClick = onShowRest, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.rest_left, clock(left, roundUp = true)), style = WatchType.step)
                 }
+            }
+        }
+        rested?.let { millis ->
+            item {
+                Text(
+                    stringResource(R.string.rested, clock(millis)),
+                    style = WatchType.step,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         next?.let { ref ->

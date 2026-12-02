@@ -2,6 +2,7 @@ package io.fitgymlog.app.ui.workout
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,9 +34,12 @@ import io.fitgymlog.app.ui.rememberNow
 import io.fitgymlog.app.workout.ActiveWorkout
 import java.time.Duration
 
+/** Counts the rest down, and once it has run its full length, counts the time rested up until the next set. */
 @Composable
 internal fun RestBar(workout: ActiveWorkout, onAdjust: (Long) -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
-    val clock = workout.restClock(rememberNow())
+    val now = rememberNow()
+    val overtime = workout.restOvertime(now)
+    val clock = workout.restClock(now)
     val remaining = clock?.left ?: Duration.ZERO
     val totalSeconds = clock?.length?.seconds?.toInt() ?: 0
     val colors = MaterialTheme.lift
@@ -48,17 +52,17 @@ internal fun RestBar(workout: ActiveWorkout, onAdjust: (Long) -> Unit, onSkip: (
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 8.dp)) {
-                Text(formatClock(remaining), style = NumberStyles.timer, modifier = Modifier.width(112.dp))
-                Text(
-                    stringResource(R.string.rest_label, formatRest(totalSeconds)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onRestBar.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f).hideWhenClipped(),
-                )
-                RestButton("−15") { onAdjust(-15) }
-                RestButton("+15") { onAdjust(15) }
-                IconButton(onClick = onSkip) { Icon(Icons.Default.Close, stringResource(R.string.skip)) }
+                if (overtime != null) {
+                    Text(formatClock(overtime.rested), style = NumberStyles.timer, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(112.dp))
+                    RestNote(stringResource(R.string.rest_ran_out_label, formatRest(overtime.planned.seconds.toInt())))
+                    IconButton(onClick = onSkip) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                } else {
+                    Text(formatClock(remaining), style = NumberStyles.timer, modifier = Modifier.width(112.dp))
+                    RestNote(stringResource(R.string.rest_label, formatRest(totalSeconds)))
+                    RestButton("−15") { onAdjust(-15) }
+                    RestButton("+15") { onAdjust(15) }
+                    IconButton(onClick = onSkip) { Icon(Icons.Default.Close, stringResource(R.string.skip)) }
+                }
             }
             val progress = if (totalSeconds > 0) (remaining.seconds.toFloat() / totalSeconds).coerceIn(0f, 1f) else 0f
             LinearProgressIndicator(
@@ -70,6 +74,17 @@ internal fun RestBar(workout: ActiveWorkout, onAdjust: (Long) -> Unit, onSkip: (
             )
         }
     }
+}
+
+@Composable
+private fun RowScope.RestNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.lift.onRestBar.copy(alpha = 0.7f),
+        maxLines = 1,
+        modifier = Modifier.weight(1f).hideWhenClipped(),
+    )
 }
 
 /** Drops the text entirely when the row is too narrow for it, rather than wrapping it a letter per line. */

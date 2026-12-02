@@ -42,6 +42,17 @@ class RestClockTest {
     }
 
     @Test
+    fun `a rest that runs its full length keeps counting the time rested until the next set, and a skipped one does not`() {
+        val ranOut = workout().completeFocusedSet(start).restRanOut()
+
+        assertNull(ranOut.restClock(start.plusSeconds(200)))
+        assertEquals(2, ranOut.bandView()!!.setNumber)
+        assertEquals(RestOvertime(rested = Duration.ofSeconds(200), planned = Duration.ofSeconds(120)), ranOut.restOvertime(start.plusSeconds(200)))
+        assertNull(ranOut.completeFocusedSet(start.plusSeconds(200)).restOvertime(start.plusSeconds(210)))
+        assertNull(workout().completeFocusedSet(start).restOver().restOvertime(start.plusSeconds(200)))
+    }
+
+    @Test
     fun `rest after an exercise's last set still shows that set`() {
         var current = workout()
         repeat(2) { current = current.completeFocusedSet(start).restOver() }

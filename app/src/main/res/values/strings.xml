@@ -121,6 +121,7 @@
     <string name="replace_exercise">Replace exercise</string>
     <string name="rest">Rest</string>
     <string name="rest_label">Rest %1$s</string>
+    <string name="rest_ran_out_label">%1$s rest over</string>
     <string name="rest_off">Off</string>
     <string name="rest_over_title">Rest over</string>
     <string name="rest_timer">Rest timer</string>

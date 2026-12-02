@@ -70,6 +70,13 @@ class WatchCommandsTest {
     }
 
     @Test
+    fun `a skip that reaches the phone after the rest ran out stops the time rested`() {
+        val ranOut = workout().apply(WatchCommand.Log(WatchSetRef(0, 0), complete = true)).restRanOut()
+
+        assertNull(ranOut.apply(WatchCommand.SkipRest).restRanOutAt)
+    }
+
+    @Test
     fun `a log for a set that no longer exists does nothing`() {
         assertEquals(workout(), workout().apply(WatchCommand.Log(WatchSetRef(5, 0), reps = 3, complete = true)))
     }

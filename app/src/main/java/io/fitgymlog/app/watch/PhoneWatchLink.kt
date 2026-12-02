@@ -156,5 +156,6 @@ class PhoneWatchLink(private val context: Context, private val container: AppCon
         next = active.nextSetToComplete()?.toWatch(),
         restEndsAtMillis = active.restEndsAt?.toEpochMilli(),
         restLengthMillis = active.restClock(Instant.now())?.length?.toMillis(),
+        restedSinceMillis = active.restedSince()?.toEpochMilli(),
     )
 }

@@ -85,10 +85,14 @@ private fun Workout(workout: WatchWorkout, unreachable: Boolean, send: (WatchCom
     // The rest screen can be put aside to look at the workout; the next rest brings it back.
     var restHiddenFor by remember { mutableStateOf<Long?>(null) }
     // Ticks a few times a second so the count lands on time, but the screens only recompose when the second shown changes.
-    val now = rememberNow(if (workout.restEndsAtMillis != null) REST_TICK_MILLIS else null)
+    val now = rememberNow(if (workout.restEndsAtMillis != null || workout.restedSinceMillis != null) REST_TICK_MILLIS else null)
     val restEndsAt = workout.restEndsAtMillis
     val restLeft = remember(restEndsAt) {
         derivedStateOf { restEndsAt?.let { it - now.value }?.takeIf { it > 0 }?.let { (it + 999) / 1000 * 1000 } }
+    }.value
+    val restedSince = workout.restedSinceMillis
+    val rested = remember(restedSince) {
+        derivedStateOf { restedSince?.let { (now.value - it).coerceAtLeast(0) / 1000 * 1000 } }
     }.value
 
     val edited = editing?.takeIf { workout.setAt(it) != null }
@@ -104,7 +108,7 @@ private fun Workout(workout: WatchWorkout, unreachable: Boolean, send: (WatchCom
             send = send,
             onHide = { restHiddenFor = workout.restEndsAtMillis },
         )
-        else -> WorkoutPager(workout, restLeft, unreachable, send, onEdit = { editing = it }, onShowRest = { restHiddenFor = null })
+        else -> WorkoutPager(workout, restLeft, rested, unreachable, send, onEdit = { editing = it }, onShowRest = { restHiddenFor = null })
     }
 }
 
@@ -112,6 +116,7 @@ private fun Workout(workout: WatchWorkout, unreachable: Boolean, send: (WatchCom
 private fun WorkoutPager(
     workout: WatchWorkout,
     restLeft: Long?,
+    rested: Long?,
     unreachable: Boolean,
     send: (WatchCommand) -> Unit,
     onEdit: (WatchSetRef) -> Unit,
@@ -135,7 +140,7 @@ private fun WorkoutPager(
                 if (page == 0) {
                     SessionPage(workout, unreachable, send)
                 } else {
-                    ExercisePage(workout, page - 1, restLeft, unreachable, send, onEdit, onShowRest)
+                    ExercisePage(workout, page - 1, restLeft, rested, unreachable, send, onEdit, onShowRest)
                 }
             }
         }
