@@ -56,6 +56,7 @@ fun reasonText(reason: TargetReason): Int? = when (reason) {
     TargetReason.MISSED_REPS -> R.string.coach_reason_missed
     TargetReason.STALLED -> R.string.coach_reason_stalled
     TargetReason.SAME_AS_LAST -> R.string.coach_reason_same
+    TargetReason.BREAK -> R.string.coach_reason_break
     TargetReason.FIRST_TIME -> null
 }
 

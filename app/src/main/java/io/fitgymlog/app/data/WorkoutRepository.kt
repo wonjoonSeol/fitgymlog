@@ -106,6 +106,8 @@ class WorkoutRepository(private val dao: WorkoutDao, private val tombstones: Tom
 
     suspend fun countFinishedSince(from: Instant): Int = dao.countFinishedSince(from.toEpochMilli())
 
+    suspend fun finishedStartsSince(from: Instant): List<Instant> = dao.finishedStartsSince(from.toEpochMilli()).map(Instant::ofEpochMilli)
+
     /** Sync and import treat finished workouts that start in the same minute with the same title as one. */
     suspend fun clashes(workout: Workout, start: Instant): Boolean {
         val minute = start.truncatedTo(ChronoUnit.MINUTES)

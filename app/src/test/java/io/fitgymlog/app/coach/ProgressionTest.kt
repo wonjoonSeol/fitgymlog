@@ -8,6 +8,7 @@ import io.fitgymlog.app.model.SetType
 import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.model.WorkoutSet
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -130,6 +131,28 @@ class ProgressionTest {
         assertEquals(52.5, stalled.weightKg!!, 0.0)
         assertEquals(TargetReason.MISSED_REPS, recovering.reason)
         assertEquals(60.0, recovering.weightKg!!, 0.0)
+    }
+
+    @Test
+    fun `every two weeks in a row without a workout take ten percent off, up to thirty, whatever happened last time`() {
+        val allDone = listOf(fives(100.0, 5, 5, 5, 5, 5))
+        val after = { days: Long -> Progression.target(squat, allDone, WeightUnit.KG, breakDays = days) }
+
+        assertEquals(TargetReason.ALL_REPS_DONE, after(13).reason)
+        assertEquals(TargetReason.BREAK, after(14).reason)
+        assertEquals(listOf(90.0, 80.0, 70.0, 70.0), listOf(14L, 28L, 42L, 120L).map { after(it).weightKg })
+        assertEquals(listOf(70.0, 100.0), listOf(after(42).minWeightKg, after(42).maxWeightKg))
+        assertEquals(35.0, Progression.target(assisted, listOf(listOf(set(30.0, 5))), WeightUnit.KG, breakDays = 14).weightKg!!, 0.0)
+    }
+
+    @Test
+    fun `a break counts from the last time the lift was done, even when a workout without it came back first`() {
+        val lastDone = LocalDate.parse("2026-10-01")
+        val backAfterThreeWeeks = listOf(LocalDate.parse("2026-10-22"), LocalDate.parse("2026-10-25"))
+        val everyThreeDays = listOf(3L, 6L, 9L, 12L).map { lastDone.plusDays(it) }
+
+        assertEquals(21L, Progression.longestBreak(lastDone, backAfterThreeWeeks, today = LocalDate.parse("2026-10-27")))
+        assertEquals(3L, Progression.longestBreak(lastDone, everyThreeDays, today = LocalDate.parse("2026-10-15")))
     }
 
     @Test

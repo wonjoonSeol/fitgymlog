@@ -42,7 +42,10 @@ data class Protein(val dailyGrams: Int, val mealGrams: Int)
 /** A routine as the coach sees it, each planned exercise with its name in the app's language. */
 data class RoutinePlan(val id: Long, val name: String, val exercises: List<Pair<NamedExercise, RoutineExercise>>)
 
-/** An exercise in today's workout with its past sessions, most recent first, and the reps its routine plans, if it has one. */
+/**
+ * An exercise in today's workout with its past sessions, most recent first, the reps its routine plans, if it has one,
+ * and the longest run of days without any workout since it was last done.
+ */
 data class Planned(
     val exercise: Exercise,
     val name: String,
@@ -50,6 +53,7 @@ data class Planned(
     val today: List<WorkoutSet> = emptyList(),
     val restSeconds: Int? = null,
     val plannedReps: Int? = null,
+    val breakDays: Long = 0,
 )
 
 data class InProgress(val minutes: Long, val restLeftSeconds: Long? = null)
@@ -68,7 +72,7 @@ object Coach {
     private val pretty = Json { prettyPrint = true }
 
     fun ruleTargets(plan: List<Planned>, unit: WeightUnit): List<RuleTarget> =
-        plan.map { Progression.target(it.exercise, it.sessions.map(PastSession::sets), unit, it.plannedReps) }
+        plan.map { Progression.target(it.exercise, it.sessions.map(PastSession::sets), unit, it.plannedReps, it.breakDays) }
 
     fun ruleOnly(plan: List<Planned>, unit: WeightUnit): List<Target> = ruleTargets(plan, unit).map { targetOf(it, suggested = null) }
 

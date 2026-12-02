@@ -52,6 +52,9 @@ abstract class WorkoutDao {
     @Query("SELECT startedAt, title FROM workout WHERE endedAt IS NOT NULL")
     abstract suspend fun finishedKeys(): List<WorkoutKey>
 
+    @Query("SELECT startedAt FROM workout WHERE endedAt IS NOT NULL AND startedAt >= :from")
+    abstract suspend fun finishedStartsSince(from: Long): List<Long>
+
     @Query("SELECT COUNT(*) FROM workout WHERE endedAt IS NOT NULL AND uuid != :uuid AND title = :title AND startedAt >= :from AND startedAt < :until")
     abstract suspend fun countFinished(uuid: String, title: String, from: Long, until: Long): Int
 

@@ -8,6 +8,8 @@ import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.model.WorkoutSet
 import io.fitgymlog.app.model.isTimed
 import io.fitgymlog.app.ui.fromDisplayWeight
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToLong
@@ -15,8 +17,9 @@ import kotlin.math.roundToLong
 /**
  * [HARD_SETS]: every rep was done, but at or near failure by the logged RPE, so the weight holds, or for bodyweight work the reps.
  * [MORE_REPS]: every rep was done in a rep range not yet at its top, so the weight holds and the reps go up one.
+ * [BREAK]: weeks without any workout since the exercise was last done, so the weight comes down whatever happened last time.
  */
-enum class TargetReason { FIRST_TIME, ALL_REPS_DONE, MORE_REPS, HARD_SETS, MISSED_REPS, STALLED, SAME_AS_LAST }
+enum class TargetReason { FIRST_TIME, ALL_REPS_DONE, MORE_REPS, HARD_SETS, MISSED_REPS, STALLED, SAME_AS_LAST, BREAK }
 
 /** What the rules suggest for an exercise today, and how far a coach model may move away from it. */
 data class RuleTarget(
@@ -34,6 +37,7 @@ data class RuleTarget(
  * [target] takes finished sessions, most recent first, whose sets were all done. Heavy sets of up to [HEAVY_REPS] reps add
  * weight once every rep is done, as StrongLifts does. With more reps planned, every rep done adds a rep instead, up to
  * [REP_RANGE] over the plan, and only then weight, back at the planned reps: the double progression of rep-range programs.
+ * After a break the weight comes down [BREAK_SHARE] for every [BREAK_DAYS] days in a row without a workout, up to [MOST_BREAK_SHARE].
  */
 object Progression {
     /** How many past sessions [target] needs to see a stall. */
@@ -45,17 +49,32 @@ object Progression {
     private const val HIGHEST_STEPS = 2
     private const val HEAVY_REPS = 6
     private const val REP_RANGE = 4
+    private const val BREAK_DAYS = 14L
+    private const val BREAK_SHARE = 0.1
+    private const val MOST_BREAK_SHARE = 0.3
 
-    /** [plannedReps] is the routine's reps for the exercise, the bottom of its rep range; null when no routine plans it. */
-    fun target(exercise: Exercise, sessions: List<List<WorkoutSet>>, unit: WeightUnit, plannedReps: Int? = null): RuleTarget {
+    /**
+     * [plannedReps] is the routine's reps for the exercise, the bottom of its rep range; null when no routine plans it.
+     * [breakDays] is the longest run of days without any workout since the exercise was last done, as [longestBreak] counts it.
+     */
+    fun target(exercise: Exercise, sessions: List<List<WorkoutSet>>, unit: WeightUnit, plannedReps: Int? = null, breakDays: Long = 0): RuleTarget {
         val working = sessions.map { sets -> sets.filter { it.type == SetType.NORMAL } }.filter { it.isNotEmpty() }
         val last = working.firstOrNull() ?: return RuleTarget(exercise.id, TargetReason.FIRST_TIME)
         return when {
             exercise.kind.isTimed -> RuleTarget(exercise.id, TargetReason.SAME_AS_LAST)
             exercise.kind == ExerciseKind.BODYWEIGHT_REPS -> bodyweight(exercise.id, last)
-            else -> weighted(exercise, working, unit, plannedReps)
+            else -> weighted(exercise, working, unit, plannedReps, breakDays)
         }
     }
+
+    /**
+     * The longest gap between workouts from the day the exercise was last done to [today], so a lift left out of the
+     * first workout back still counts the weeks away the next time it comes round.
+     */
+    fun longestBreak(lastDone: LocalDate, workoutDays: List<LocalDate>, today: LocalDate): Long =
+        (listOf(lastDone) + workoutDays.filter { it.isAfter(lastDone) && it.isBefore(today) }.sorted() + today)
+            .zipWithNext { from, to -> ChronoUnit.DAYS.between(from, to) }
+            .max()
 
     fun stepKg(exercise: Exercise, unit: WeightUnit): Double {
         val large = exercise.largeIncrements || exercise.equipment == Equipment.MACHINE
@@ -86,7 +105,7 @@ object Progression {
     private data class Next(val reason: TargetReason, val weightKg: Double, val reps: Int?)
 
     /** For assisted work the weight is help from the machine, so progress means less of it. */
-    private fun weighted(exercise: Exercise, working: List<List<WorkoutSet>>, unit: WeightUnit, plannedReps: Int?): RuleTarget {
+    private fun weighted(exercise: Exercise, working: List<List<WorkoutSet>>, unit: WeightUnit, plannedReps: Int?, breakDays: Long): RuleTarget {
         val assisted = exercise.kind == ExerciseKind.ASSISTED_BODYWEIGHT
         val last = working.first()
         val lastWeight = hardest(last, assisted) ?: return RuleTarget(exercise.id, TargetReason.FIRST_TIME)
@@ -97,7 +116,9 @@ object Progression {
             working.take(STALL_SESSIONS).all { session -> sameWeight(hardest(session, assisted), lastWeight) && !succeeded(topSets(session, assisted)) }
         val forward = if (assisted) -step else step
         val heavier = tidy((lastWeight + forward).coerceAtLeast(0.0))
+        val breakShare = minOf(breakDays / BREAK_DAYS * BREAK_SHARE, MOST_BREAK_SHARE)
         val next = when {
+            breakShare > 0 -> Next(TargetReason.BREAK, if (assisted) roundUp(lastWeight / (1 - breakShare), step) else roundDown(lastWeight * (1 - breakShare), step), reps)
             succeeded(top) && nearFailure(top) -> Next(TargetReason.HARD_SETS, lastWeight, reps)
             succeeded(top) && (plannedReps ?: reps ?: 0) <= HEAVY_REPS -> Next(TargetReason.ALL_REPS_DONE, heavier, reps)
             succeeded(top) -> climb(lastWeight, heavier, reps, plannedReps)
@@ -105,15 +126,15 @@ object Progression {
             else -> Next(TargetReason.MISSED_REPS, lastWeight, reps)
         }
         val easiest = if (assisted) roundUp(lastWeight / LOWEST_SHARE, step) else roundDown(lastWeight * LOWEST_SHARE, step)
-        val furthest = (lastWeight + HIGHEST_STEPS * forward).coerceAtLeast(0.0)
+        val furthest = if (next.reason == TargetReason.BREAK) lastWeight else (lastWeight + HIGHEST_STEPS * forward).coerceAtLeast(0.0)
         return RuleTarget(
             exerciseId = exercise.id,
             reason = next.reason,
             weightKg = next.weightKg,
             reps = next.reps,
             lastWeightKg = lastWeight,
-            minWeightKg = minOf(easiest, furthest),
-            maxWeightKg = maxOf(easiest, furthest),
+            minWeightKg = minOf(easiest, furthest, next.weightKg),
+            maxWeightKg = maxOf(easiest, furthest, next.weightKg),
             stepKg = step,
         )
     }

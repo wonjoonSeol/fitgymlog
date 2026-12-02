@@ -103,6 +103,7 @@
     <string name="coach_reason_missed">Missed reps, same weight</string>
     <string name="coach_reason_stalled">Third stall in a row, eased off</string>
     <string name="coach_reason_same">Same as last time</string>
+    <string name="coach_reason_break">Back after weeks off, so lighter</string>
 
     <string name="coach_notes_title">Coach notes</string>
     <string name="coach_notes_get">Get coach notes</string>

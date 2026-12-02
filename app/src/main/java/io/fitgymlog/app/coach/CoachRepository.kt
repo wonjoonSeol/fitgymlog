@@ -260,16 +260,22 @@ class CoachRepository(
     private suspend fun plan(active: ActiveWorkout, withToday: Boolean = false): List<Planned> {
         // The routine's reps are the bottom of each rep range; the sets lose them once a target with more reps is applied.
         val routine = active.workout.routineId?.let { routines.find(it) }
-        return active.exercises.map { it.exerciseId }.distinct().map { id ->
-            val info = exercises.find(id)
-            val sessions = workouts.recentWith(id, Progression.HISTORY_SESSIONS).first().map { workout ->
+        val today = dateOf(active.workout.startedAt)
+        val history = active.exercises.map { it.exerciseId }.distinct().associateWith { id ->
+            workouts.recentWith(id, Progression.HISTORY_SESSIONS).first().map { workout ->
                 PastSession(dateOf(workout.startedAt), workout.exercises.filter { it.exerciseId == id }.flatMap { it.sets })
             }
+        }
+        val since = history.values.mapNotNull { it.firstOrNull()?.date }.minOrNull()
+        val workoutDays = since?.let { workouts.finishedStartsSince(it.atStartOfDay(ZoneId.systemDefault()).toInstant()).map(::dateOf) }.orEmpty()
+        return history.map { (id, sessions) ->
+            val info = exercises.find(id)
             val plannedReps = routine?.exercises?.firstOrNull { it.exerciseId == id }?.reps
+            val breakDays = sessions.firstOrNull()?.let { Progression.longestBreak(it.date, workoutDays, today) } ?: 0
             if (withToday) {
-                Planned(info, info.name(context), sessions, active.exercises.filter { it.exerciseId == id }.flatMap { it.sets }, active.restSecondsOf(id), plannedReps)
+                Planned(info, info.name(context), sessions, active.exercises.filter { it.exerciseId == id }.flatMap { it.sets }, active.restSecondsOf(id), plannedReps, breakDays)
             } else {
-                Planned(info, info.name(context), sessions, plannedReps = plannedReps)
+                Planned(info, info.name(context), sessions, plannedReps = plannedReps, breakDays = breakDays)
             }
         }
     }

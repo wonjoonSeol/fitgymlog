@@ -33,7 +33,8 @@ Download: [latest release](https://github.com/wonjoonSeol/fitgymlog/releases/lat
   Fitness does, and lists recent workouts to rate; the coach takes them into account
 - With the coach on, today's targets follow your routine: heavy sets of up to 6 reps add weight once every rep is done, as StrongLifts
   does; with more reps planned, every rep done adds a rep, up to four over the plan, and then weight, back at the plan's
-  reps. An exercise no routine plans repeats last time instead
+  reps. An exercise no routine plans repeats last time instead. After two weeks or more without a workout since a lift was
+  last done, its target starts 10% lighter for every two weeks away, up to 30%, from whichever routine last had it
 - An RPE column on each set, for how many more reps you could have done: a set at 9.5 or 10 keeps its weight, or its reps
   for bodyweight work, next time instead of going up; on by default, and off in Settings if you don't want it
 - An optional warm-up before each barbell lift: 5 reps on the empty bar the first time, then the warm-ups you did last time
