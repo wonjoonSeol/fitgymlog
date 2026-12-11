@@ -7,6 +7,9 @@
     <string name="routine_save_failed">루틴을 저장하지 못했어요.</string>
     <string name="delete_routine_text">%1$s 루틴을 삭제하면 되돌릴 수 없어요.</string>
     <string name="edit_times">시간 고치기</string>
+    <string name="edit_workout">운동 기록 고치기</string>
+    <string name="workout_discard_changes_text">이 운동에서 바꾼 내용은 저장하지 않아요.</string>
+    <string name="workout_save_failed">운동 기록을 저장하지 못했어요.</string>
     <string name="workout_start">시작</string>
     <string name="workout_end">종료</string>
     <string name="end_at_last_set">마지막 세트에 끝내기, %1$s</string>

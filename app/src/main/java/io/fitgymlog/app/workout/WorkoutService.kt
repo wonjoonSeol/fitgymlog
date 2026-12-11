@@ -141,7 +141,7 @@ class WorkoutService : Service() {
             delay(IDLE_CHECK_MILLIS)
             val active = container.workouts.active.value ?: continue
             val limit = Duration.ofMinutes(container.settings.settings.value.idleFinishMinutes.toLong())
-            if (!active.isIdle(Instant.now(), limit)) continue
+            if (!active.isIdle(Instant.now(), limit) { container.exercises.find(it).kind }) continue
             // Finishing stops this service and cancels its scope, so the save and Health Connect write run in the app scope.
             container.scope.launch {
                 container.actions.finish(endedAt = active.lastCompletedAt() ?: active.lastActivityAt)?.let { Notifications.postAutoFinished(app, it.title) }

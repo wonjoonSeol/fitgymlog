@@ -88,6 +88,12 @@ class WorkoutActions(
         return null
     }
 
+    /** Takes only the exercises and sets from [draft], so times or a rating changed meanwhile are kept. */
+    suspend fun saveSets(id: Long, draft: ActiveWorkout) {
+        val stored = checkNotNull(workouts.observe(id).first()) { "Workout $id no longer exists" }
+        rewriteHealth(stored, workouts.saveEdited(stored.withSetsOf(draft, Instant.now())))
+    }
+
     /** How hard the workout felt, 1 to 10, or null to clear it; Health Connect's copy carries it in its notes. */
     suspend fun rateEffort(id: Long, effort: Int?) {
         val stored = workouts.observe(id).first()?.takeIf { it.endedAt != null } ?: return
@@ -118,7 +124,7 @@ class WorkoutActions(
     }
 
     /** Same sets as last time this exercise was done, or empty sets the first time. */
-    private suspend fun prefilledSets(exerciseId: String, kind: ExerciseKind): List<WorkoutSet> {
+    suspend fun prefilledSets(exerciseId: String, kind: ExerciseKind): List<WorkoutSet> {
         val previous = workouts.previousSets(exerciseId)
         if (previous.isEmpty()) return List(kind.defaultSets()) { WorkoutSet() }
         return previous.mapIndexed { index, set ->

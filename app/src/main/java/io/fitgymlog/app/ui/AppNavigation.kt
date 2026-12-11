@@ -53,6 +53,7 @@ import io.fitgymlog.app.ui.exercise.ExerciseDetailScreen
 import io.fitgymlog.app.ui.guide.BandGuideScreen
 import io.fitgymlog.app.ui.history.HistoryScreen
 import io.fitgymlog.app.ui.history.WorkoutDetailScreen
+import io.fitgymlog.app.ui.history.WorkoutEditorScreen
 import io.fitgymlog.app.ui.home.HomeScreen
 import io.fitgymlog.app.ui.routine.RoutineEditorScreen
 import io.fitgymlog.app.ui.settings.SettingsScreen
@@ -68,6 +69,7 @@ private object Routes {
     const val ACTIVE = "active"
     const val ROUTINE = "routine/{id}"
     const val WORKOUT = "workout/{id}"
+    const val EDIT_WORKOUT = "workout/{id}/edit"
     const val EXERCISE = "exercise/{id}?progress={progress}"
     const val BAND_GUIDE = "band-guide"
     const val COACH = "coach"
@@ -78,6 +80,7 @@ private object Routes {
 
     fun routine(id: Long) = "routine/$id"
     fun workout(id: Long) = "workout/$id"
+    fun editWorkout(id: Long) = "workout/$id/edit"
     fun exercise(id: String, progressFirst: Boolean = false) = "exercise/${Uri.encode(id)}" + (if (progressFirst) "?progress=true" else "")
 }
 
@@ -196,6 +199,7 @@ private fun AppNavHost(navController: NavHostController, openActiveWorkout: Bool
         composable(Routes.HISTORY) {
             HistoryScreen(
                 onOpenWorkout = { navController.navigate(Routes.workout(it)) },
+                onEditWorkout = { navController.navigate(Routes.editWorkout(it)) { launchSingleTop = true } },
                 onOpenExercise = { navController.navigate(Routes.exercise(it)) },
             )
         }
@@ -242,9 +246,18 @@ private fun AppNavHost(navController: NavHostController, openActiveWorkout: Bool
             RoutineEditorScreen(routineId = entry.arguments?.getLong("id") ?: 0L, onDone = { navController.popFrom(entry) })
         }
         composable(Routes.WORKOUT, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+            val id = entry.arguments?.getLong("id") ?: 0L
             WorkoutDetailScreen(
-                workoutId = entry.arguments?.getLong("id") ?: 0L,
+                workoutId = id,
                 onBack = { navController.popFrom(entry) },
+                onEdit = { navController.navigate(Routes.editWorkout(id)) { launchSingleTop = true } },
+                onOpenExercise = { navController.navigate(Routes.exercise(it)) },
+            )
+        }
+        composable(Routes.EDIT_WORKOUT, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+            WorkoutEditorScreen(
+                workoutId = entry.arguments?.getLong("id") ?: 0L,
+                onDone = { navController.popFrom(entry) },
                 onOpenExercise = { navController.navigate(Routes.exercise(it)) },
             )
         }

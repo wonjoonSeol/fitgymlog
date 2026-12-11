@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
@@ -93,7 +94,7 @@ import kotlinx.coroutines.withContext
 
 /** On wide screens the list stays on the left and the chosen workout opens beside it. */
 @Composable
-fun HistoryScreen(onOpenWorkout: (Long) -> Unit, onOpenExercise: (String) -> Unit) {
+fun HistoryScreen(onOpenWorkout: (Long) -> Unit, onEditWorkout: (Long) -> Unit, onOpenExercise: (String) -> Unit) {
     val app = LocalContext.current.container
     val history by app.workouts.history.collectAsStateWithLifecycle(emptyList())
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -105,7 +106,7 @@ fun HistoryScreen(onOpenWorkout: (Long) -> Unit, onOpenExercise: (String) -> Uni
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Box(Modifier.weight(1.2f)) {
                     if (shown != null) {
-                        WorkoutDetailScreen(shown, onBack = { selected = null }, onOpenExercise = onOpenExercise, showBack = false)
+                        WorkoutDetailScreen(shown, onBack = { selected = null }, onEdit = { onEditWorkout(shown) }, onOpenExercise = onOpenExercise, showBack = false)
                     }
                 }
             }
@@ -174,7 +175,7 @@ private sealed interface StoredWorkout {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutDetailScreen(workoutId: Long, onBack: () -> Unit, onOpenExercise: (String) -> Unit, showBack: Boolean = true) {
+fun WorkoutDetailScreen(workoutId: Long, onBack: () -> Unit, onEdit: () -> Unit, onOpenExercise: (String) -> Unit, showBack: Boolean = true) {
     val context = LocalContext.current
     val app = context.container
     val stored by remember(workoutId) {
@@ -214,6 +215,7 @@ fun WorkoutDetailScreen(workoutId: Long, onBack: () -> Unit, onOpenExercise: (St
                 },
                 actions = {
                     if (workout != null) {
+                        IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.edit_workout)) }
                         Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

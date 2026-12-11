@@ -1,5 +1,6 @@
 package io.fitgymlog.app.workout
 
+import io.fitgymlog.app.model.ExerciseKind
 import io.fitgymlog.app.model.SetType
 import io.fitgymlog.app.model.Workout
 import io.fitgymlog.app.model.WorkoutExercise
@@ -345,10 +346,16 @@ data class ActiveWorkout(
 
     fun rename(title: String): ActiveWorkout = copy(workout = workout.copy(title = title))
 
-    /** A set that takes time, such as 45 minutes on the bike, isn't idleness, so the next one's duration adds to the limit. */
-    fun isIdle(now: Instant, limit: Duration): Boolean {
-        val running = focusedNextSet()?.let(::setAt)?.durationSeconds?.toLong() ?: 0
-        return Duration.between(lastActivityAt, now) >= limit.plusSeconds(running)
+    /**
+     * A set that takes time, such as 45 minutes on the bike, isn't idleness, so the next one's duration adds to the limit.
+     * Cardio often has no minutes yet or runs past them, so it adds at least an hour.
+     */
+    fun isIdle(now: Instant, limit: Duration, kindOf: (String) -> ExerciseKind): Boolean {
+        val next = focusedNextSet()
+        val planned = Duration.ofSeconds(next?.let(::setAt)?.durationSeconds?.toLong() ?: 0)
+        val isCardio = next != null && kindOf(exercises[next.exerciseIndex].exerciseId) == ExerciseKind.CARDIO
+        val running = if (isCardio) maxOf(planned, CARDIO_ALLOWANCE) else planned
+        return Duration.between(lastActivityAt, now) >= limit + running
     }
 
     /** Keeps only completed sets. Returns null when nothing was lifted, so an empty workout is discarded. */
@@ -401,6 +408,8 @@ private fun WorkoutSet?.nextLikeThis() = WorkoutSet(
     speedKmh = this?.speedKmh,
     distanceMeters = this?.distanceMeters,
 )
+
+private val CARDIO_ALLOWANCE: Duration = Duration.ofHours(1)
 
 const val RPE_LOWEST = 6.0
 const val RPE_HIGHEST = 10.0

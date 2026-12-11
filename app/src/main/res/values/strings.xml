@@ -27,7 +27,7 @@
     <string name="add_exercise">Add exercise</string>
     <string name="add_link">Add link</string>
     <string name="add_set">Add set</string>
-    <string name="auto_finished_text">%1$s was saved because no set was completed for a while.</string>
+    <string name="auto_finished_text">%1$s was saved because no set was completed for a while. You can still edit it in History.</string>
     <string name="back">Back</string>
     <string name="band_add_exercise">Add an exercise</string>
     <string name="band_exercise_done">%1$s done</string>

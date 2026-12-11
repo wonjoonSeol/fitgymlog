@@ -1,5 +1,6 @@
 package io.fitgymlog.app.workout
 
+import io.fitgymlog.app.model.ExerciseKind
 import io.fitgymlog.app.model.SetType
 import io.fitgymlog.app.model.Workout
 import io.fitgymlog.app.model.WorkoutSet
@@ -113,14 +114,14 @@ class ActiveWorkoutTest {
     }
 
     @Test
-    fun `a long cardio set waiting to be ticked stretches the idle limit by its minutes`() {
-        val riding = ActiveWorkout(Workout(title = "Day A", startedAt = start, exercises = emptyList()))
-            .addExercise("stationary_bike", listOf(WorkoutSet(durationSeconds = 45 * 60)), restSeconds = 0, now = start)
-        val limit = Duration.ofMinutes(30)
+    fun `cardio waiting to be ticked stretches the idle limit by its minutes, or an hour when they are fewer or blank`() {
+        fun idleAfterMinutes(minutes: Long, planned: Int?): Boolean = ActiveWorkout(Workout(title = "Day A", startedAt = start, exercises = emptyList()))
+            .addExercise("treadmill", listOf(WorkoutSet(durationSeconds = planned?.times(60))), restSeconds = 0, now = start)
+            .isIdle(start.plusSeconds(minutes * 60), Duration.ofMinutes(30)) { ExerciseKind.CARDIO }
 
-        assertFalse(riding.isIdle(start.plusSeconds(60 * 60), limit))
-        assertTrue(riding.isIdle(start.plusSeconds(75 * 60), limit))
-        assertTrue(workout().isIdle(start.plusSeconds(30 * 60), limit))
+        listOf(null to 90L, 20 to 90L, 75 to 105L).forEach { (planned, limit) ->
+            assertEquals(listOf(false, true), listOf(idleAfterMinutes(limit - 1, planned), idleAfterMinutes(limit, planned)))
+        }
     }
 
     @Test
@@ -372,8 +373,8 @@ class ActiveWorkoutTest {
     fun `idle is measured from the last completed set`() {
         val done = workout().completeFocusedSet(start.plusSeconds(600))
 
-        assertTrue(done.isIdle(start.plusSeconds(600 + 1800), Duration.ofMinutes(30)))
-        assertEquals(false, done.isIdle(start.plusSeconds(600 + 1799), Duration.ofMinutes(30)))
+        assertTrue(done.isIdle(start.plusSeconds(600 + 1800), Duration.ofMinutes(30)) { ExerciseKind.WEIGHT_REPS })
+        assertEquals(false, done.isIdle(start.plusSeconds(600 + 1799), Duration.ofMinutes(30)) { ExerciseKind.WEIGHT_REPS })
     }
 
     @Test
