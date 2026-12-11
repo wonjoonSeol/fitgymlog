@@ -38,7 +38,8 @@ Download: [latest release](https://github.com/wonjoonSeol/fitgymlog/releases/lat
 - An RPE column on each set, for how many more reps you could have done: a set at 9.5 or 10 keeps its weight, or its reps
   for bodyweight work, next time instead of going up; on by default, and off in Settings if you don't want it
 - An optional warm-up before each barbell lift: 5 reps on the empty bar the first time, then the warm-ups you did last time
-- Fix a finished workout's start and end, for the day you forgot to tap finish
+- Edit a finished workout: change, add or remove sets and exercises, such as a treadmill run you never ticked, or fix its
+  start and end for the day you forgot to tap finish
 - Form guide videos and articles for the built-in lifts, with videos playing in the app (or in YouTube, if you prefer); add any YouTube or web link
 - A Wear OS watch app for Galaxy Watch, Pixel Watch and other Wear OS watches: one tap per set, dials for weight and reps on the crown, a full-screen rest timer, and starting and finishing a routine from the wrist; the Galaxy Fit band remote stays as the other mode
 - Check for a new version on GitHub from Settings, with one tap

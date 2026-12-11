@@ -79,23 +79,28 @@ import io.fitgymlog.app.workout.previousRows
 import java.time.Instant
 import kotlin.math.roundToLong
 
+/** What only a workout in progress has. A finished one being edited goes without, and without ticks, since every set listed was done. */
+internal class LiveControls(
+    val previous: List<WorkoutSet>,
+    val focused: Boolean,
+    val bandHint: Boolean,
+    val onReplace: () -> Unit,
+    val onEditRest: () -> Unit,
+    val onGuide: () -> Unit,
+)
+
 @Composable
 internal fun ExerciseSection(
     index: Int,
     exercise: WorkoutExercise,
     info: Exercise,
-    previous: List<WorkoutSet>,
-    focused: Boolean,
-    bandHint: Boolean,
+    live: LiveControls?,
     isLast: Boolean,
     unit: WeightUnit,
     barKg: Double,
     logRpe: Boolean,
     onChange: ((ActiveWorkout) -> ActiveWorkout) -> Unit,
     onEditSet: (SetEditor) -> Unit,
-    onReplace: () -> Unit,
-    onEditRest: () -> Unit,
-    onGuide: () -> Unit,
     onOpenExercise: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -112,14 +117,14 @@ internal fun ExerciseSection(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable(onClick = onOpenExercise),
                 )
-                if (bandHint) {
+                if (live?.bandHint == true) {
                     Text(stringResource(R.string.band_controls_this), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
             Box {
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (!focused) {
+                    if (live?.focused == false) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.use_on_band)) }, onClick = { menuOpen = false; onChange { it.focusExercise(index) } })
                     }
                     if (info.kind.usesWeight()) {
@@ -128,7 +133,9 @@ internal fun ExerciseSection(
                             onClick = { menuOpen = false; onChange { it.addWarmup(index, barKg.takeIf { info.equipment == Equipment.BARBELL }) } },
                         )
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.replace_exercise)) }, onClick = { menuOpen = false; onReplace() })
+                    if (live != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.replace_exercise)) }, onClick = { menuOpen = false; live.onReplace() })
+                    }
                     if (index > 0) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.move_up)) }, onClick = { menuOpen = false; onChange { it.moveExercise(index, index - 1) } })
                     }
@@ -139,19 +146,23 @@ internal fun ExerciseSection(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp)) {
-            Pill(text = stringResource(R.string.form_guide), selected = false, leadingIcon = Icons.Default.PlayArrow, onClick = onGuide)
-            Pill(
-                text = stringResource(R.string.rest_label, restValue(exercise.restSeconds)),
-                selected = false,
-                onClick = onEditRest,
-            )
+        if (live != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp)) {
+                Pill(text = stringResource(R.string.form_guide), selected = false, leadingIcon = Icons.Default.PlayArrow, onClick = live.onGuide)
+                Pill(
+                    text = stringResource(R.string.rest_label, restValue(exercise.restSeconds)),
+                    selected = false,
+                    onClick = live.onEditRest,
+                )
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
         }
         // RPE shows when the user logs it, and always where some set has one, such as an imported Hevy workout.
         val showRpe = !info.kind.isTimed && (logRpe || exercise.sets.any { it.rpe != null })
-        SetHeader(info, unit, showRpe)
+        SetHeader(info, unit, showRpe, live != null)
         val numbers = normalSetNumbers(exercise.sets)
-        val lastTime = previousRows(exercise.sets, previous)
+        val lastTime = previousRows(exercise.sets, live?.previous.orEmpty())
         exercise.sets.forEachIndexed { setIndex, set ->
             SetRow(
                 label = setLabel(set.type, numbers[setIndex]),
@@ -161,6 +172,7 @@ internal fun ExerciseSection(
                 unit = unit,
                 ref = SetRef(index, setIndex),
                 showRpe = showRpe,
+                isLive = live != null,
                 onChange = onChange,
                 onEditSet = onEditSet,
             )
@@ -189,7 +201,7 @@ private fun setLabel(type: SetType, normalNumber: Int?): String = when (type) {
 }
 
 @Composable
-private fun SetHeader(info: Exercise, unit: WeightUnit, showRpe: Boolean) {
+private fun SetHeader(info: Exercise, unit: WeightUnit, showRpe: Boolean, isLive: Boolean) {
     val kind = info.kind
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -197,15 +209,17 @@ private fun SetHeader(info: Exercise, unit: WeightUnit, showRpe: Boolean) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         HeaderCell(stringResource(R.string.col_set), Modifier.width(32.dp), TextAlign.Center)
-        HeaderCell(stringResource(R.string.col_previous), Modifier.weight(info.previousWeight))
+        if (isLive) HeaderCell(stringResource(R.string.col_previous), Modifier.weight(info.previousWeight))
         if (kind.usesWeight()) HeaderCell(weightHeader(kind, unit), Modifier.weight(1f), TextAlign.Center)
         if (kind == ExerciseKind.CARDIO) HeaderCell(stringResource(info.levelLabel()), Modifier.weight(1f), TextAlign.Center)
         if (info.hasSpeed) HeaderCell(speedUnitLabel(unit), Modifier.weight(1f), TextAlign.Center)
         if (info.hasDistance) HeaderCell(stringResource(R.string.unit_m), Modifier.weight(1f), TextAlign.Center)
         HeaderCell(stringResource(amountHeader(kind)), Modifier.weight(1f), TextAlign.Center)
         if (showRpe) HeaderCell(stringResource(R.string.col_rpe), Modifier.weight(RPE_WEIGHT), TextAlign.Center)
-        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        if (isLive) {
+            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -247,13 +261,15 @@ private fun SetRow(
     unit: WeightUnit,
     ref: SetRef,
     showRpe: Boolean,
+    isLive: Boolean,
     onChange: ((ActiveWorkout) -> ActiveWorkout) -> Unit,
     onEditSet: (SetEditor) -> Unit,
 ) {
     val kind = info.kind
     val haptics = LocalHapticFeedback.current
     var typeMenu by remember { mutableStateOf(false) }
-    val rowColor by animateColorAsState(if (set.isCompleted) MaterialTheme.lift.doneRow else Color.Transparent, label = "row")
+    val ticked = set.isCompleted && isLive
+    val rowColor by animateColorAsState(if (ticked) MaterialTheme.lift.doneRow else Color.Transparent, label = "row")
     val labelColor = when (set.type) {
         SetType.NORMAL -> MaterialTheme.colorScheme.onSurface
         SetType.WARMUP -> MaterialTheme.lift.warmup
@@ -282,19 +298,21 @@ private fun SetRow(
                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_set)) }, onClick = { typeMenu = false; onChange { it.removeSet(ref) } })
             }
         }
-        Text(
-            previousText(previous, info, unit),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(info.previousWeight),
-        )
+        if (isLive) {
+            Text(
+                previousText(previous, info, unit),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(info.previousWeight),
+            )
+        }
         if (kind.usesWeight()) {
             ValueCell(
                 text = set.weightKg?.let { formatWeightNumber(it, unit) },
                 placeholder = previous?.weightKg?.let { formatWeightNumber(it, unit) },
-                completed = set.isCompleted,
+                completed = ticked,
                 modifier = Modifier.weight(1f),
             ) { onEditSet(SetEditor(SetField.WEIGHT, ref)) }
         }
@@ -302,7 +320,7 @@ private fun SetRow(
             ValueCell(
                 text = set.level?.toString(),
                 placeholder = previous?.level?.toString(),
-                completed = set.isCompleted,
+                completed = ticked,
                 modifier = Modifier.weight(1f),
             ) { onEditSet(SetEditor(SetField.LEVEL, ref)) }
         }
@@ -310,7 +328,7 @@ private fun SetRow(
             ValueCell(
                 text = set.speedKmh?.let { formatSpeedNumber(it, unit) },
                 placeholder = previous?.speedKmh?.let { formatSpeedNumber(it, unit) },
-                completed = set.isCompleted,
+                completed = ticked,
                 modifier = Modifier.weight(1f),
             ) { onEditSet(SetEditor(SetField.SPEED, ref)) }
         }
@@ -318,28 +336,30 @@ private fun SetRow(
             ValueCell(
                 text = set.distanceMeters?.roundToLong()?.toString(),
                 placeholder = previous?.distanceMeters?.roundToLong()?.toString(),
-                completed = set.isCompleted,
+                completed = ticked,
                 modifier = Modifier.weight(1f),
             ) { onEditSet(SetEditor(SetField.DISTANCE, ref)) }
         }
         ValueCell(
             text = set.amount(kind)?.toString(),
             placeholder = previous?.amount(kind)?.toString(),
-            completed = set.isCompleted,
+            completed = ticked,
             modifier = Modifier.weight(1f),
         ) { onEditSet(SetEditor(SetField.AMOUNT, ref)) }
         if (showRpe) {
             ValueCell(
                 text = set.rpe?.let(::rpeText),
                 placeholder = null,
-                completed = set.isCompleted,
+                completed = ticked,
                 modifier = Modifier.weight(RPE_WEIGHT),
             ) { onEditSet(SetEditor(SetField.RPE, ref)) }
         }
-        DoneToggle(set.isCompleted) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            val wasDone = set.isCompleted
-            onChange { if (wasDone) it.reopen(ref) else it.complete(ref, Instant.now()) }
+        if (isLive) {
+            DoneToggle(set.isCompleted) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                val wasDone = set.isCompleted
+                onChange { if (wasDone) it.reopen(ref) else it.complete(ref, Instant.now()) }
+            }
         }
     }
 }

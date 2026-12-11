@@ -27,7 +27,7 @@
     <string name="add_exercise">운동 추가</string>
     <string name="add_link">링크 추가</string>
     <string name="add_set">세트 추가</string>
-    <string name="auto_finished_text">한동안 완료한 세트가 없어서 %1$s 운동을 저장했어요.</string>
+    <string name="auto_finished_text">한동안 완료한 세트가 없어서 %1$s 운동을 저장했어요. 기록에서 고칠 수 있어요.</string>
     <string name="back">뒤로</string>
     <string name="band_add_exercise">운동을 추가해 주세요</string>
     <string name="band_exercise_done">%1$s 완료</string>
