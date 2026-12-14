@@ -1,5 +1,7 @@
 package io.fitgymlog.app.workout
 
+import io.fitgymlog.app.model.Equipment
+import io.fitgymlog.app.model.WeightUnit
 import kotlin.math.roundToLong
 
 data class PlateLoad(val side: List<Double>, val leftover: Double)
@@ -31,4 +33,15 @@ object Plates {
     fun total(bar: Double, side: List<Double>): Double = rounded(bar + 2 * side.sum())
 
     private fun rounded(value: Double): Double = (value * 1000).roundToLong() / 1000.0
+}
+
+/**
+ * The weights at the gym, in the display [unit]. [smallest] is its lightest plate or dumbbell step: lighter plates aren't
+ * there, and no weight moves by less.
+ */
+data class GymWeights(val unit: WeightUnit, val smallest: Double) {
+    val plates: List<Double> = (if (unit == WeightUnit.KG) Plates.KG_PLATES else Plates.LB_PLATES).filter { it >= smallest }
+
+    /** Plates go on a barbell in pairs, so it moves by two of the lightest. */
+    fun leastStep(equipment: Equipment): Double = if (equipment == Equipment.BARBELL) 2 * plates.min() else smallest
 }

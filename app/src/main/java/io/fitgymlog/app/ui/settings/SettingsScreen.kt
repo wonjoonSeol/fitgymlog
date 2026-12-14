@@ -50,20 +50,26 @@ import io.fitgymlog.app.checkin.CheckInAlarm
 import io.fitgymlog.app.container
 import io.fitgymlog.app.data.WristDevice
 import io.fitgymlog.app.health.openHealthConnect
+import io.fitgymlog.app.model.Equipment
 import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.transfer.ExportFormat
 import io.fitgymlog.app.ui.ChoiceDialog
 import io.fitgymlog.app.ui.ReadableWidth
 import io.fitgymlog.app.ui.formatRest
+import io.fitgymlog.app.ui.formatWeight
+import io.fitgymlog.app.ui.fromDisplayWeight
 import io.fitgymlog.app.ui.exercise.openLink
 import io.fitgymlog.app.update.UpdateCheck
 import io.fitgymlog.app.update.Updates
+import io.fitgymlog.app.workout.GymWeights
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private enum class Language(val tag: String) { SYSTEM(""), ENGLISH("en"), KOREAN("ko") }
 
 private val IDLE_CHOICES = listOf(15, 30, 45, 60, 90)
+private val SMALLEST_KG_CHOICES = listOf(1.0, 2.5, 5.0)
+private val SMALLEST_LB_CHOICES = listOf(2.5, 5.0)
 private val SESSION_TYPES = listOf(
     ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
     ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
@@ -72,7 +78,7 @@ private val SESSION_TYPES = listOf(
     ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT,
 )
 
-private enum class Picker { UNIT, LANGUAGE, REST, IDLE, SESSION_TYPE, WRIST }
+private enum class Picker { UNIT, SMALLEST_WEIGHT, LANGUAGE, REST, IDLE, SESSION_TYPE, WRIST }
 
 private val IMPORT_TYPES = arrayOf("text/*", "text/csv", "text/comma-separated-values", "application/json", "application/octet-stream")
 
@@ -159,6 +165,7 @@ fun SettingsScreen(onOpenBandGuide: () -> Unit, onOpenCoach: () -> Unit) {
                 UpdateItem()
                 SettingsSection(stringResource(R.string.section_workout))
                 SettingsItem(stringResource(R.string.setting_unit), unitName(settings.unit)) { picker = Picker.UNIT }
+                SettingsItem(stringResource(R.string.setting_smallest_weight), smallestWeightText(settings.gym)) { picker = Picker.SMALLEST_WEIGHT }
                 SettingsItem(stringResource(R.string.setting_language), languageName(currentLanguage(context))) { picker = Picker.LANGUAGE }
                 SettingsItem(stringResource(R.string.setting_default_rest), formatRest(settings.defaultRestSeconds)) { picker = Picker.REST }
                 SettingsItem(stringResource(R.string.setting_auto_finish), stringResource(R.string.minutes_value, settings.idleFinishMinutes)) { picker = Picker.IDLE }
@@ -279,6 +286,14 @@ fun SettingsScreen(onOpenBandGuide: () -> Unit, onOpenCoach: () -> Unit) {
             onSelect = { unit -> app.settings.update { it.copy(unit = unit) } },
             onDismiss = { picker = null },
         )
+        Picker.SMALLEST_WEIGHT -> ChoiceDialog(
+            title = stringResource(R.string.setting_smallest_weight),
+            options = if (settings.unit == WeightUnit.KG) SMALLEST_KG_CHOICES else SMALLEST_LB_CHOICES,
+            selected = settings.gym.smallest,
+            label = { formatWeight(context, fromDisplayWeight(it, settings.unit), settings.unit) },
+            onSelect = { smallest -> app.settings.update { if (it.unit == WeightUnit.KG) it.copy(smallestKg = smallest) else it.copy(smallestLb = smallest) } },
+            onDismiss = { picker = null },
+        )
         Picker.LANGUAGE -> ChoiceDialog(
             title = stringResource(R.string.setting_language),
             options = Language.entries,
@@ -343,6 +358,13 @@ internal fun SettingsSwitch(title: String, help: String, checked: Boolean, onChe
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
     )
+}
+
+@Composable
+private fun smallestWeightText(gym: GymWeights): String {
+    val context = LocalContext.current
+    fun shown(weight: Double) = formatWeight(context, fromDisplayWeight(weight, gym.unit), gym.unit)
+    return stringResource(R.string.setting_smallest_weight_value, shown(gym.smallest), shown(gym.leastStep(Equipment.BARBELL)))
 }
 
 @Composable

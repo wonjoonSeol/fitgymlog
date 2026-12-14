@@ -36,7 +36,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -56,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -64,6 +64,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.fitgymlog.app.R
@@ -85,7 +86,9 @@ import io.fitgymlog.app.ui.tenths
 import io.fitgymlog.app.ui.toDisplaySpeed
 import io.fitgymlog.app.ui.toDisplayWeight
 import io.fitgymlog.app.ui.unitLabel
+import io.fitgymlog.app.workout.GymWeights
 import io.fitgymlog.app.workout.Plates
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -174,7 +177,7 @@ fun WeightSheet(
     initialKg: Double?,
     previousKg: Double?,
     equipment: Equipment,
-    unit: WeightUnit,
+    gym: GymWeights,
     bar: Double,
     laterSetsMatch: Boolean,
     onBarChange: (Double) -> Unit,
@@ -182,12 +185,12 @@ fun WeightSheet(
     onDismiss: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    val plates = if (unit == WeightUnit.KG) Plates.KG_PLATES else Plates.LB_PLATES
+    val unit = gym.unit
+    val plates = gym.plates
     var value by rememberSaveable { mutableStateOf(initialKg?.let { roundDisplay(toDisplayWeight(it, unit)) }) }
     // The plates the user put on, kept as tapped rather than re-derived, so two 20s stay two 20s.
     var side by rememberSaveable(stateSaver = PlatesSaver) { mutableStateOf(Plates.perSide(value ?: bar, bar, plates).side) }
     var fromHere by rememberSaveable { mutableStateOf(laterSetsMatch) }
-    var typing by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf(editableWeight(value)) }
     val unitLabel = unitLabel(unit)
     val barbell = equipment == Equipment.BARBELL
@@ -225,25 +228,7 @@ fun WeightSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.clickable { typing = !typing },
-            ) {
-                Text(value?.let { formatWeightNumber(fromDisplayWeight(it, unit), unit) } ?: "0", style = NumberStyles.hero)
-                Text(unitLabel, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
-            }
-            if (typing) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = ::type,
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.type_weight)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { typing = false }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            TypedNumber(text = text, onTextChange = ::type, unitLabel = unitLabel, decimal = true, error = null)
 
             if (barbell) {
                 val leftover = roundDisplay(((value ?: bar) - Plates.total(bar, side)) / 2)
@@ -275,7 +260,8 @@ fun WeightSheet(
                     }
                 }
             } else {
-                val steps = if (unit == WeightUnit.KG) listOf(-5.0, -2.5, -1.0, 1.0, 2.5, 5.0) else listOf(-10.0, -5.0, -2.5, 2.5, 5.0, 10.0)
+                val steps = (if (unit == WeightUnit.KG) listOf(-5.0, -2.5, -1.0, 1.0, 2.5, 5.0) else listOf(-10.0, -5.0, -2.5, 2.5, 5.0, 10.0))
+                    .filter { abs(it) >= gym.smallest }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     steps.forEach { step ->
                         Pill(text = (if (step > 0) "+" else "") + plateText(step).replace("-", "−"), selected = false) {
@@ -405,7 +391,6 @@ fun NumberPadSheet(
 
 @Composable
 fun SpeedSheet(title: String, initialKmh: Double?, unit: WeightUnit, onSave: (Double?) -> Unit, onDismiss: () -> Unit) {
-    val label = speedUnitLabel(unit)
     val range = ceil(toDisplaySpeed(SPEED_RANGE_KMH.start, unit) * 10) / 10..floor(toDisplaySpeed(SPEED_RANGE_KMH.endInclusive, unit) * 10) / 10
     val initial = tenths(toDisplaySpeed(initialKmh ?: DEFAULT_SPEED_KMH, unit).coerceIn(range))
     StepSheet(
@@ -414,7 +399,9 @@ fun SpeedSheet(title: String, initialKmh: Double?, unit: WeightUnit, onSave: (Do
         range = range,
         steps = listOf(-1.0, -0.1, 0.1, 1.0),
         round = ::tenths,
-        valueText = { "${oneDecimal(it)} $label" },
+        format = ::oneDecimal,
+        unitLabel = speedUnitLabel(unit),
+        decimal = true,
         onSave = { shown ->
             onSave(if (shown == initial && initialKmh != null) initialKmh else shown?.let { fromDisplaySpeed(it, unit).coerceIn(SPEED_RANGE_KMH) })
         },
@@ -424,20 +411,21 @@ fun SpeedSheet(title: String, initialKmh: Double?, unit: WeightUnit, onSave: (Do
 
 @Composable
 fun DistanceSheet(title: String, initialMeters: Double?, onSave: (Double?) -> Unit, onDismiss: () -> Unit) {
-    val label = stringResource(R.string.unit_m)
     StepSheet(
         title = title,
         initial = initialMeters ?: DEFAULT_DISTANCE_M,
         range = DISTANCE_RANGE_M,
         steps = listOf(-500.0, -100.0, 100.0, 500.0),
         round = { it.roundToLong().toDouble() },
-        valueText = { "${it.roundToLong()} $label" },
+        format = { it.roundToLong().toString() },
+        unitLabel = stringResource(R.string.unit_m),
+        decimal = false,
         onSave = onSave,
         onDismiss = onDismiss,
     )
 }
 
-/** Machines step speed and distance by fixed amounts, so the value moves by those steps instead of coming from a list. */
+/** Machines step speed and distance by fixed amounts, so the buttons move the value by those steps instead of offering a list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StepSheet(
@@ -446,12 +434,16 @@ private fun StepSheet(
     range: ClosedFloatingPointRange<Double>,
     steps: List<Double>,
     round: (Double) -> Double,
-    valueText: (Double) -> String,
+    format: (Double) -> String,
+    unitLabel: String,
+    decimal: Boolean,
     onSave: (Double?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    var value by rememberSaveable { mutableDoubleStateOf(round(initial.coerceIn(range))) }
+    var text by rememberSaveable { mutableStateOf(format(round(initial.coerceIn(range)))) }
+    val value = parseDecimal(text)?.let(round)
+    val inRange = value != null && value in range
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -459,10 +451,12 @@ private fun StepSheet(
     ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                valueText(value),
-                style = NumberStyles.stat,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+            TypedNumber(
+                text = text,
+                onTextChange = { input -> if (if (decimal) isDecimalInput(input) else WHOLE_INPUT.matches(input)) text = input },
+                unitLabel = unitLabel,
+                decimal = decimal,
+                error = if (value != null && !inRange) stringResource(R.string.value_range, format(range.start), format(range.endInclusive), unitLabel) else null,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 steps.forEach { step ->
@@ -475,7 +469,7 @@ private fun StepSheet(
                             .background(MaterialTheme.lift.field)
                             .clickable(role = Role.Button) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                value = round(value + step).coerceIn(range)
+                                text = format(round((value ?: initial) + step).coerceIn(range))
                             },
                     ) { Text(if (step > 0) "+${formatStep(step)}" else "-${formatStep(-step)}", style = NumberStyles.stat) }
                 }
@@ -484,13 +478,34 @@ private fun StepSheet(
                 TextButton(onClick = { onSave(null) }) { Text(stringResource(R.string.clear)) }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                Button(onClick = { onSave(value) }) { Text(stringResource(R.string.save)) }
+                Button(enabled = inRange, onClick = { onSave(value) }) { Text(stringResource(R.string.save)) }
             }
         }
     }
 }
 
 private fun formatStep(step: Double): String = if (step >= 1) step.toInt().toString() else step.toString()
+
+private val WHOLE_INPUT = Regex("""\d{0,5}""")
+
+@Composable
+private fun TypedNumber(text: String, onTextChange: (String) -> Unit, unitLabel: String, decimal: Boolean, error: String?) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        singleLine = true,
+        textStyle = NumberStyles.timer.copy(textAlign = TextAlign.Center),
+        label = { Text(stringResource(R.string.type_number)) },
+        suffix = { Text(unitLabel, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        isError = error != null,
+        supportingText = error?.let { message -> { Text(message) } },
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
 
 private const val DEFAULT_SPEED_KMH = 6.0
 private const val DEFAULT_DISTANCE_M = 2_000.0

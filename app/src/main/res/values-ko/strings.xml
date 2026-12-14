@@ -167,6 +167,8 @@
     <string name="setting_health_skip_cardio_help">밴드가 자동으로 잡은 달리기처럼 다른 앱이 이미 기록한 유산소는 다시 기록하지 않아요. Health Connect의 운동 읽기 권한을 써요.</string>
     <string name="setting_language">언어</string>
     <string name="setting_unit">무게 단위</string>
+    <string name="setting_smallest_weight">최소 무게 단위</string>
+    <string name="setting_smallest_weight_value">%1$s 단위, 바벨은 %2$s씩</string>
     <string name="skip">건너뛰기</string>
     <string name="start_empty_workout">빈 운동 시작</string>
     <string name="start_routine">시작</string>
@@ -199,7 +201,8 @@
     <string name="sync_sign_in_again">다시 로그인</string>
     <string name="sync_now">지금 동기화</string>
     <string name="sync_turn_off">끄기</string>
-    <string name="type_weight">직접 입력</string>
+    <string name="type_number">직접 입력</string>
+    <string name="value_range">%1$s~%2$s %3$s 사이로 입력해 주세요</string>
     <string name="plates_leftover">한쪽 %1$s %2$s는 원판으로 맞출 수 없어요</string>
     <string name="plates_empty_bar">빈 바</string>
     <string name="plates_per_side">한쪽 %1$s %2$s</string>
