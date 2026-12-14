@@ -8,6 +8,7 @@ import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.model.WorkoutSet
 import io.fitgymlog.app.model.isTimed
 import io.fitgymlog.app.ui.fromDisplayWeight
+import io.fitgymlog.app.workout.GymWeights
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
@@ -57,13 +58,13 @@ object Progression {
      * [plannedReps] is the routine's reps for the exercise, the bottom of its rep range; null when no routine plans it.
      * [breakDays] is the longest run of days without any workout since the exercise was last done, as [longestBreak] counts it.
      */
-    fun target(exercise: Exercise, sessions: List<List<WorkoutSet>>, unit: WeightUnit, plannedReps: Int? = null, breakDays: Long = 0): RuleTarget {
+    fun target(exercise: Exercise, sessions: List<List<WorkoutSet>>, gym: GymWeights, plannedReps: Int? = null, breakDays: Long = 0): RuleTarget {
         val working = sessions.map { sets -> sets.filter { it.type == SetType.NORMAL } }.filter { it.isNotEmpty() }
         val last = working.firstOrNull() ?: return RuleTarget(exercise.id, TargetReason.FIRST_TIME)
         return when {
             exercise.kind.isTimed -> RuleTarget(exercise.id, TargetReason.SAME_AS_LAST)
             exercise.kind == ExerciseKind.BODYWEIGHT_REPS -> bodyweight(exercise.id, last)
-            else -> weighted(exercise, working, unit, plannedReps, breakDays)
+            else -> weighted(exercise, working, gym, plannedReps, breakDays)
         }
     }
 
@@ -76,16 +77,17 @@ object Progression {
             .zipWithNext { from, to -> ChronoUnit.DAYS.between(from, to) }
             .max()
 
-    fun stepKg(exercise: Exercise, unit: WeightUnit): Double {
+    fun stepKg(exercise: Exercise, gym: GymWeights): Double {
         val large = exercise.largeIncrements || exercise.equipment == Equipment.MACHINE
-        return when (unit) {
+        val usual = when (gym.unit) {
             WeightUnit.KG -> when {
                 large -> 5.0
                 exercise.equipment == Equipment.DUMBBELL -> 2.0
                 else -> 2.5
             }
-            WeightUnit.LB -> fromDisplayWeight(if (large) 10.0 else 5.0, unit)
+            WeightUnit.LB -> if (large) 10.0 else 5.0
         }
+        return fromDisplayWeight(maxOf(usual, gym.leastStep(exercise.equipment)), gym.unit)
     }
 
     private fun bodyweight(exerciseId: String, last: List<WorkoutSet>): RuleTarget {
@@ -105,11 +107,11 @@ object Progression {
     private data class Next(val reason: TargetReason, val weightKg: Double, val reps: Int?)
 
     /** For assisted work the weight is help from the machine, so progress means less of it. */
-    private fun weighted(exercise: Exercise, working: List<List<WorkoutSet>>, unit: WeightUnit, plannedReps: Int?, breakDays: Long): RuleTarget {
+    private fun weighted(exercise: Exercise, working: List<List<WorkoutSet>>, gym: GymWeights, plannedReps: Int?, breakDays: Long): RuleTarget {
         val assisted = exercise.kind == ExerciseKind.ASSISTED_BODYWEIGHT
         val last = working.first()
         val lastWeight = hardest(last, assisted) ?: return RuleTarget(exercise.id, TargetReason.FIRST_TIME)
-        val step = stepKg(exercise, unit)
+        val step = stepKg(exercise, gym)
         val top = topSets(last, assisted)
         val reps = top.first().let { it.targetReps ?: it.reps }
         val stalled = working.size >= STALL_SESSIONS &&

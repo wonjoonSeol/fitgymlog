@@ -117,8 +117,8 @@ class CoachRepository(
         val loaded = _todaysTargets.value?.takeIf { it.workoutUuid == uuid }
         if (loaded != null && loaded.exerciseIds == ids && !force) return@withLock
         val plan = plan(active)
-        val result = catching { Coach.targets(completer(CoachTask.TARGETS), profile(withBody = false), plan, unit(), LocalDate.now()) }
-        val targets = result.getOrElse { Coach.ruleOnly(plan, unit()) }.filter { it.weightKg != null || it.reps != null }
+        val result = catching { Coach.targets(completer(CoachTask.TARGETS), profile(withBody = false), plan, gym(), LocalDate.now()) }
+        val targets = result.getOrElse { Coach.ruleOnly(plan, gym()) }.filter { it.weightKg != null || it.reps != null }
         _todaysTargets.update { current ->
             val kept = current?.takeIf { it.workoutUuid == uuid }
             TodaysTargets(uuid, ids, targets, result.exceptionOrNull(), kept?.applied.orEmpty(), kept?.dismissed == true)
@@ -197,7 +197,7 @@ class CoachRepository(
         _chat.value = null
     }
 
-    suspend fun preview(): String? = workouts.active.value?.let { Coach.preview(profile(withBody = false), plan(it), unit(), LocalDate.now()) }
+    suspend fun preview(): String? = workouts.active.value?.let { Coach.preview(profile(withBody = false), plan(it), gym(), LocalDate.now()) }
 
     private suspend fun review(requested: Workout) {
         // The screen's copy can predate an effort rating stored a moment ago, which is what the review waited for.
@@ -229,7 +229,7 @@ class CoachRepository(
                 message = asked.text,
                 plan = active?.let { plan(it, withToday = true) }.orEmpty(),
                 recent = recent(before = now),
-                unit = unit(),
+                gym = gym(),
                 today = LocalDate.now(),
                 earlier = data.chatSummary,
                 exercisesInApp = exercises.exercises.value.map { NamedExercise(it, it.name(context)) },
@@ -369,6 +369,8 @@ class CoachRepository(
     }
 
     private fun unit() = appSettings.settings.value.unit
+
+    private fun gym() = appSettings.settings.value.gym
 
     private fun dateOf(instant: Instant): LocalDate = instant.atZone(ZoneId.systemDefault()).toLocalDate()
 

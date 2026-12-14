@@ -7,6 +7,7 @@ import io.fitgymlog.app.model.ExerciseKind
 import io.fitgymlog.app.model.SetType
 import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.model.WorkoutSet
+import io.fitgymlog.app.workout.GymWeights
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -15,6 +16,8 @@ import org.junit.Test
 
 class ProgressionTest {
     private val done = Instant.parse("2026-10-19T10:00:00Z")
+    private val kgGym = GymWeights(WeightUnit.KG, 1.0)
+    private val lbGym = GymWeights(WeightUnit.LB, 2.5)
     private val squat = Exercise("squat_barbell", "Squat (Barbell)", ExerciseKind.WEIGHT_REPS, ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT, Equipment.BARBELL)
     private val deadlift = squat.copy(id = "deadlift_barbell", largeIncrements = true)
     private val curl = squat.copy(id = "bicep_curl_dumbbell", equipment = Equipment.DUMBBELL)
@@ -30,7 +33,7 @@ class ProgressionTest {
 
     @Test
     fun `every planned rep earns one step, with room for the coach between 80 percent and two steps up`() {
-        val target = Progression.target(squat, listOf(fives(60.0, 5, 5, 5, 5, 5)), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(fives(60.0, 5, 5, 5, 5, 5)), kgGym)
 
         assertEquals(TargetReason.ALL_REPS_DONE, target.reason)
         assertEquals(62.5, target.weightKg!!, 0.0)
@@ -44,15 +47,15 @@ class ProgressionTest {
         val grind = fives(100.0, 5, 5, 5, 5, 5).mapIndexed { index, set -> if (index == 4) set.copy(rpe = 9.5) else set.copy(rpe = 8.0) }
         val comfortable = fives(100.0, 5, 5, 5, 5, 5).map { it.copy(rpe = 8.5) }
 
-        val held = Progression.target(squat, listOf(grind), WeightUnit.KG)
+        val held = Progression.target(squat, listOf(grind), kgGym)
         assertEquals(TargetReason.HARD_SETS, held.reason)
         assertEquals(100.0, held.weightKg!!, 0.0)
-        assertEquals(TargetReason.ALL_REPS_DONE, Progression.target(squat, listOf(comfortable), WeightUnit.KG).reason)
+        assertEquals(TargetReason.ALL_REPS_DONE, Progression.target(squat, listOf(comfortable), kgGym).reason)
     }
 
     @Test
     fun `a missed rep repeats the weight`() {
-        val target = Progression.target(squat, listOf(fives(60.0, 5, 5, 5, 4, 3)), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(fives(60.0, 5, 5, 5, 4, 3)), kgGym)
 
         assertEquals(TargetReason.MISSED_REPS, target.reason)
         assertEquals(60.0, target.weightKg!!, 0.0)
@@ -60,7 +63,7 @@ class ProgressionTest {
 
     @Test
     fun `the target keeps the planned reps, not the extra reps done`() {
-        val target = Progression.target(squat, listOf(listOf(set(60.0, 7), set(60.0, 6), set(60.0, 6))), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(listOf(set(60.0, 7), set(60.0, 6), set(60.0, 6))), kgGym)
 
         assertEquals(TargetReason.ALL_REPS_DONE, target.reason)
         assertEquals(5, target.reps)
@@ -71,8 +74,8 @@ class ProgressionTest {
         val tens = List(3) { set(12.0, 10, target = 10) }
         val fourteens = List(3) { set(12.0, 14, target = 14) }
 
-        val climbing = Progression.target(curl, listOf(tens), WeightUnit.KG, plannedReps = 10)
-        val topped = Progression.target(curl, listOf(fourteens), WeightUnit.KG, plannedReps = 10)
+        val climbing = Progression.target(curl, listOf(tens), kgGym, plannedReps = 10)
+        val topped = Progression.target(curl, listOf(fourteens), kgGym, plannedReps = 10)
 
         assertEquals(TargetReason.MORE_REPS, climbing.reason)
         assertEquals(12.0, climbing.weightKg!!, 0.0)
@@ -87,9 +90,9 @@ class ProgressionTest {
         val missed = listOf(set(12.0, 12, target = 12), set(12.0, 12, target = 12), set(12.0, 10, target = 12))
         val grind = List(3) { set(12.0, 12, target = 12) }.mapIndexed { index, set -> if (index == 2) set.copy(rpe = 9.5) else set }
 
-        val repeat = Progression.target(curl, listOf(missed), WeightUnit.KG, plannedReps = 10)
-        val held = Progression.target(curl, listOf(grind), WeightUnit.KG, plannedReps = 10)
-        val stalled = Progression.target(curl, listOf(missed, missed, missed), WeightUnit.KG, plannedReps = 10)
+        val repeat = Progression.target(curl, listOf(missed), kgGym, plannedReps = 10)
+        val held = Progression.target(curl, listOf(grind), kgGym, plannedReps = 10)
+        val stalled = Progression.target(curl, listOf(missed, missed, missed), kgGym, plannedReps = 10)
 
         assertEquals(TargetReason.MISSED_REPS, repeat.reason)
         assertEquals(12, repeat.reps)
@@ -102,7 +105,7 @@ class ProgressionTest {
 
     @Test
     fun `a plan raised above last time's reps starts the climb at the plan`() {
-        val target = Progression.target(curl, listOf(List(3) { set(12.0, 8, target = 8) }), WeightUnit.KG, plannedReps = 10)
+        val target = Progression.target(curl, listOf(List(3) { set(12.0, 8, target = 8) }), kgGym, plannedReps = 10)
 
         assertEquals(TargetReason.MORE_REPS, target.reason)
         assertEquals(10, target.reps)
@@ -112,20 +115,20 @@ class ProgressionTest {
     fun `without a plan, high-rep work done in full repeats rather than getting heavier, while heavy sets still go up`() {
         val tens = List(3) { set(12.0, 10, target = 10) }
 
-        val repeated = Progression.target(curl, listOf(tens), WeightUnit.KG)
+        val repeated = Progression.target(curl, listOf(tens), kgGym)
 
         assertEquals(TargetReason.SAME_AS_LAST, repeated.reason)
         assertEquals(12.0, repeated.weightKg!!, 0.0)
         assertEquals(10, repeated.reps)
-        assertEquals(62.5, Progression.target(squat, listOf(fives(60.0, 5, 5, 5)), WeightUnit.KG).weightKg!!, 0.0)
-        assertEquals(62.5, Progression.target(squat, listOf(fives(60.0, 5, 5, 5)), WeightUnit.KG, plannedReps = 5).weightKg!!, 0.0)
+        assertEquals(62.5, Progression.target(squat, listOf(fives(60.0, 5, 5, 5)), kgGym).weightKg!!, 0.0)
+        assertEquals(62.5, Progression.target(squat, listOf(fives(60.0, 5, 5, 5)), kgGym, plannedReps = 5).weightKg!!, 0.0)
     }
 
     @Test
     fun `three misses in a row at one weight drop it by ten percent, but a success among them does not`() {
         val missed = fives(60.0, 5, 5, 4, 4, 3)
-        val stalled = Progression.target(squat, listOf(missed, missed, missed), WeightUnit.KG)
-        val recovering = Progression.target(squat, listOf(missed, missed, fives(60.0, 5, 5, 5, 5, 5)), WeightUnit.KG)
+        val stalled = Progression.target(squat, listOf(missed, missed, missed), kgGym)
+        val recovering = Progression.target(squat, listOf(missed, missed, fives(60.0, 5, 5, 5, 5, 5)), kgGym)
 
         assertEquals(TargetReason.STALLED, stalled.reason)
         assertEquals(52.5, stalled.weightKg!!, 0.0)
@@ -136,13 +139,13 @@ class ProgressionTest {
     @Test
     fun `every two weeks in a row without a workout take ten percent off, up to thirty, whatever happened last time`() {
         val allDone = listOf(fives(100.0, 5, 5, 5, 5, 5))
-        val after = { days: Long -> Progression.target(squat, allDone, WeightUnit.KG, breakDays = days) }
+        val after = { days: Long -> Progression.target(squat, allDone, kgGym, breakDays = days) }
 
         assertEquals(TargetReason.ALL_REPS_DONE, after(13).reason)
         assertEquals(TargetReason.BREAK, after(14).reason)
         assertEquals(listOf(90.0, 80.0, 70.0, 70.0), listOf(14L, 28L, 42L, 120L).map { after(it).weightKg })
         assertEquals(listOf(70.0, 100.0), listOf(after(42).minWeightKg, after(42).maxWeightKg))
-        assertEquals(35.0, Progression.target(assisted, listOf(listOf(set(30.0, 5))), WeightUnit.KG, breakDays = 14).weightKg!!, 0.0)
+        assertEquals(35.0, Progression.target(assisted, listOf(listOf(set(30.0, 5))), kgGym, breakDays = 14).weightKg!!, 0.0)
     }
 
     @Test
@@ -157,7 +160,7 @@ class ProgressionTest {
 
     @Test
     fun `misses at a lighter weight earlier do not count toward a stall at today's weight`() {
-        val target = Progression.target(squat, listOf(fives(60.0, 5, 4), fives(60.0, 5, 4), fives(57.5, 5, 4)), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(fives(60.0, 5, 4), fives(60.0, 5, 4), fives(57.5, 5, 4)), kgGym)
 
         assertEquals(TargetReason.MISSED_REPS, target.reason)
     }
@@ -168,7 +171,7 @@ class ProgressionTest {
         val applied = 63.503
         val missed = { kg: Double -> listOf(set(kg, 5), set(kg, 4)) }
 
-        val target = Progression.target(squat, listOf(missed(applied), missed(typed), missed(typed)), WeightUnit.LB)
+        val target = Progression.target(squat, listOf(missed(applied), missed(typed), missed(typed)), lbGym)
 
         assertEquals(TargetReason.STALLED, target.reason)
     }
@@ -178,27 +181,36 @@ class ProgressionTest {
         val missed = fives(60.0, 5, 5, 4)
         val goodTopSets = fives(60.0, 5, 5, 5) + set(50.0, 6, target = 8)
 
-        val target = Progression.target(squat, listOf(missed, missed, goodTopSets), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(missed, missed, goodTopSets), kgGym)
 
         assertEquals(TargetReason.MISSED_REPS, target.reason)
     }
 
     @Test
     fun `the step depends on the lift and the unit`() {
-        assertEquals(105.0, Progression.target(deadlift, listOf(listOf(set(100.0, 5))), WeightUnit.KG).weightKg!!, 0.0)
-        assertEquals(105.0, Progression.target(legPress, listOf(listOf(set(100.0, 5))), WeightUnit.KG).weightKg!!, 0.0)
-        assertEquals(14.0, Progression.target(curl, listOf(listOf(set(12.0, 5))), WeightUnit.KG).weightKg!!, 0.0)
-        val pounds = Progression.target(squat, listOf(fives(135 * 0.45359237, 5, 5, 5, 5, 5)), WeightUnit.LB)
+        assertEquals(105.0, Progression.target(deadlift, listOf(listOf(set(100.0, 5))), kgGym).weightKg!!, 0.0)
+        assertEquals(105.0, Progression.target(legPress, listOf(listOf(set(100.0, 5))), kgGym).weightKg!!, 0.0)
+        assertEquals(14.0, Progression.target(curl, listOf(listOf(set(12.0, 5))), kgGym).weightKg!!, 0.0)
+        val pounds = Progression.target(squat, listOf(fives(135 * 0.45359237, 5, 5, 5, 5, 5)), lbGym)
         assertEquals(140.0, pounds.weightKg!! / 0.45359237, 0.001)
-        val deadliftPounds = Progression.target(deadlift, listOf(fives(225 * 0.45359237, 5)), WeightUnit.LB)
+        val deadliftPounds = Progression.target(deadlift, listOf(fives(225 * 0.45359237, 5)), lbGym)
         assertEquals(235.0, deadliftPounds.weightKg!! / 0.45359237, 0.001)
+    }
+
+    @Test
+    fun `no step is smaller than the gym's lightest weight, and a barbell takes two of its lightest plates`() {
+        val noSmallPlates = GymWeights(WeightUnit.KG, 2.5)
+
+        assertEquals(65.0, Progression.target(squat, listOf(fives(60.0, 5, 5, 5, 5, 5)), noSmallPlates).weightKg!!, 0.0)
+        assertEquals(15.0, Progression.target(curl, listOf(listOf(set(12.5, 5))), noSmallPlates).weightKg!!, 0.0)
+        assertEquals(105.0, Progression.target(legPress, listOf(listOf(set(100.0, 5))), noSmallPlates).weightKg!!, 0.0)
     }
 
     @Test
     fun `warm-up sets are not judged, and the top weight is the one that counts`() {
         val sets = listOf(set(20.0, 5, type = SetType.WARMUP), set(70.0, 2, type = SetType.WARMUP), set(60.0, 5), set(60.0, 5), set(55.0, 3))
 
-        val target = Progression.target(squat, listOf(sets), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(sets), kgGym)
 
         assertEquals(60.0, target.lastWeightKg!!, 0.0)
         assertEquals(62.5, target.weightKg!!, 0.0)
@@ -208,28 +220,28 @@ class ProgressionTest {
     fun `a session with only warm-ups is passed over for the last real one`() {
         val warmUpsOnly = listOf(set(20.0, 5, type = SetType.WARMUP))
 
-        assertEquals(62.5, Progression.target(squat, listOf(warmUpsOnly, fives(60.0, 5, 5)), WeightUnit.KG).weightKg!!, 0.0)
+        assertEquals(62.5, Progression.target(squat, listOf(warmUpsOnly, fives(60.0, 5, 5)), kgGym).weightKg!!, 0.0)
     }
 
     @Test
     fun `imported history without tick times counts like any finished workout`() {
         val imported = listOf(set(60.0, 5).copy(completedAt = null, targetReps = null), set(60.0, 5).copy(completedAt = null, targetReps = null))
 
-        assertEquals(62.5, Progression.target(squat, listOf(imported), WeightUnit.KG).weightKg!!, 0.0)
+        assertEquals(62.5, Progression.target(squat, listOf(imported), kgGym).weightKg!!, 0.0)
     }
 
     @Test
     fun `without planned reps the first set is the bar, so an imported 5, 5, 4 is a miss`() {
         val imported = listOf(5, 5, 4).map { set(60.0, it).copy(completedAt = null, targetReps = null) }
 
-        assertEquals(TargetReason.MISSED_REPS, Progression.target(squat, listOf(imported), WeightUnit.KG).reason)
+        assertEquals(TargetReason.MISSED_REPS, Progression.target(squat, listOf(imported), kgGym).reason)
     }
 
     @Test
     fun `a set's own plan decides, so a set planned for fewer reps can still pass`() {
         val sets = listOf(set(60.0, 5), set(60.0, 5), set(60.0, 3, target = 3))
 
-        val target = Progression.target(squat, listOf(sets), WeightUnit.KG)
+        val target = Progression.target(squat, listOf(sets), kgGym)
 
         assertEquals(TargetReason.ALL_REPS_DONE, target.reason)
         assertEquals(5, target.reps)
@@ -237,8 +249,8 @@ class ProgressionTest {
 
     @Test
     fun `bodyweight work adds a rep to the plan, and a miss keeps the plan`() {
-        val passed = Progression.target(pushUp, listOf(listOf(set(null, 10, target = 10), set(null, 8, target = 8))), WeightUnit.KG)
-        val missed = Progression.target(pushUp, listOf(listOf(set(null, 8, target = 10), set(null, 10, target = 10))), WeightUnit.KG)
+        val passed = Progression.target(pushUp, listOf(listOf(set(null, 10, target = 10), set(null, 8, target = 8))), kgGym)
+        val missed = Progression.target(pushUp, listOf(listOf(set(null, 8, target = 10), set(null, 10, target = 10))), kgGym)
 
         assertEquals(11, passed.reps)
         assertEquals(TargetReason.MISSED_REPS, missed.reason)
@@ -250,17 +262,17 @@ class ProgressionTest {
         val grind = listOf(set(null, 10, target = 10).copy(rpe = 8.0), set(null, 10, target = 10).copy(rpe = 9.5))
         val comfortable = grind.map { it.copy(rpe = 8.5) }
 
-        val held = Progression.target(pushUp, listOf(grind), WeightUnit.KG)
+        val held = Progression.target(pushUp, listOf(grind), kgGym)
         assertEquals(TargetReason.HARD_SETS, held.reason)
         assertEquals(10, held.reps)
-        assertEquals(11, Progression.target(pushUp, listOf(comfortable), WeightUnit.KG).reps)
+        assertEquals(11, Progression.target(pushUp, listOf(comfortable), kgGym).reps)
     }
 
     @Test
     fun `assisted work progresses by taking help away, and a stall gives some back`() {
-        val passed = Progression.target(assisted, listOf(listOf(set(35.0, 5), set(30.0, 5))), WeightUnit.KG)
+        val passed = Progression.target(assisted, listOf(listOf(set(35.0, 5), set(30.0, 5))), kgGym)
         val missed = sets30(6)
-        val stalled = Progression.target(assisted, listOf(missed, missed, missed), WeightUnit.KG)
+        val stalled = Progression.target(assisted, listOf(missed, missed, missed), kgGym)
 
         assertEquals(TargetReason.ALL_REPS_DONE, passed.reason)
         assertEquals(30.0, passed.lastWeightKg!!, 0.0)
@@ -273,7 +285,7 @@ class ProgressionTest {
 
     @Test
     fun `assistance never goes below none`() {
-        val target = Progression.target(assisted, listOf(listOf(set(2.5, 5))), WeightUnit.KG)
+        val target = Progression.target(assisted, listOf(listOf(set(2.5, 5))), kgGym)
 
         assertEquals(0.0, target.weightKg!!, 0.0)
         assertEquals(0.0, target.minWeightKg!!, 0.0)
@@ -283,8 +295,8 @@ class ProgressionTest {
 
     @Test
     fun `nothing logged yet, or timed work, gets no target`() {
-        assertEquals(TargetReason.FIRST_TIME, Progression.target(squat, emptyList(), WeightUnit.KG).reason)
-        val timed = Progression.target(plank, listOf(listOf(WorkoutSet(durationSeconds = 60, completedAt = done))), WeightUnit.KG)
+        assertEquals(TargetReason.FIRST_TIME, Progression.target(squat, emptyList(), kgGym).reason)
+        val timed = Progression.target(plank, listOf(listOf(WorkoutSet(durationSeconds = 60, completedAt = done))), kgGym)
         assertEquals(TargetReason.SAME_AS_LAST, timed.reason)
         assertNull(timed.weightKg)
     }

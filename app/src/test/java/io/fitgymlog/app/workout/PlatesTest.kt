@@ -1,5 +1,6 @@
 package io.fitgymlog.app.workout
 
+import io.fitgymlog.app.model.WeightUnit
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,6 +31,14 @@ class PlatesTest {
     fun `a lighter bar changes the plates for the same total`() {
         assertEquals(listOf(20.0), kg(60.0, bar = 20.0).side)
         assertEquals(listOf(20.0, 2.5), kg(60.0, bar = 15.0).side)
+    }
+
+    @Test
+    fun `a gym without plates lighter than its smallest weight leaves what only those could make`() {
+        val load = Plates.perSide(62.5, 20.0, GymWeights(WeightUnit.KG, 2.5).plates)
+
+        assertEquals(listOf(20.0), load.side)
+        assertEquals(1.25, load.leftover, 0.0001)
     }
 
     @Test

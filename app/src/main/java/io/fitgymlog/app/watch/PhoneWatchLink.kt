@@ -11,7 +11,6 @@ import io.fitgymlog.app.catching
 import io.fitgymlog.app.coach.Progression
 import io.fitgymlog.app.data.WristDevice
 import io.fitgymlog.app.model.SetType
-import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.model.isTimed
 import io.fitgymlog.app.ui.fromDisplayWeight
 import io.fitgymlog.app.ui.name
@@ -19,6 +18,7 @@ import io.fitgymlog.app.ui.toDisplayWeight
 import io.fitgymlog.app.ui.unitLabel
 import io.fitgymlog.app.ui.usesWeight
 import io.fitgymlog.app.workout.ActiveWorkout
+import io.fitgymlog.app.workout.GymWeights
 import io.fitgymlog.app.workout.setLine
 import io.fitgymlog.watchlink.WatchCodec
 import io.fitgymlog.watchlink.WatchCommand
@@ -81,9 +81,9 @@ class PhoneWatchLink(private val context: Context, private val container: AppCon
                 WatchRoutine(routine.id, routine.name, routine.exercises.joinToString(", ") { container.exercises.find(it.exerciseId).name(context) })
             }
         },
-        container.settings.settings.map { it.unit to it.askEffort }.distinctUntilChanged(),
+        container.settings.settings.map { it.gym to it.askEffort }.distinctUntilChanged(),
         language,
-    ) { active, routines, (unit, askEffort), _ -> WatchState(active?.let { watchWorkout(it, unit) }, routines, askEffort) }
+    ) { active, routines, (gym, askEffort), _ -> WatchState(active?.let { watchWorkout(it, gym) }, routines, askEffort) }
 
     suspend fun handle(command: WatchCommand) {
         container.workouts.awaitLoaded()
@@ -129,7 +129,7 @@ class PhoneWatchLink(private val context: Context, private val container: AppCon
         catching { data.deleteDataItems(uri).await() }.onFailure { Log.d(LOG_TAG, "No watch to clear", it) }
     }
 
-    private fun watchWorkout(active: ActiveWorkout, unit: WeightUnit): WatchWorkout = WatchWorkout(
+    private fun watchWorkout(active: ActiveWorkout, gym: GymWeights): WatchWorkout = WatchWorkout(
         title = active.workout.title,
         startedAtMillis = active.workout.startedAt.toEpochMilli(),
         exercises = active.exercises.map { block ->
@@ -138,11 +138,11 @@ class PhoneWatchLink(private val context: Context, private val container: AppCon
                 name = exercise.name(context),
                 hasWeight = exercise.kind.usesWeight(),
                 hasReps = !exercise.kind.isTimed,
-                weightStep = toDisplayWeight(Progression.stepKg(exercise, unit), unit),
+                weightStep = toDisplayWeight(Progression.stepKg(exercise, gym), gym.unit),
                 sets = block.sets.map { set ->
                     val reps = set.reps ?: set.targetReps
                     WatchSetRow(
-                        line = setLine(context, exercise, set.weightKg, reps, unit, set.durationSeconds, set.level, set.speedKmh, set.distanceMeters),
+                        line = setLine(context, exercise, set.weightKg, reps, gym.unit, set.durationSeconds, set.level, set.speedKmh, set.distanceMeters),
                         weightKg = set.weightKg,
                         reps = reps,
                         done = set.isCompleted,
@@ -151,7 +151,7 @@ class PhoneWatchLink(private val context: Context, private val container: AppCon
                 },
             )
         },
-        unit = WatchUnit(unitLabel(context, unit), fromDisplayWeight(1.0, unit)),
+        unit = WatchUnit(unitLabel(context, gym.unit), fromDisplayWeight(1.0, gym.unit)),
         focus = active.focus,
         next = active.nextSetToComplete()?.toWatch(),
         restEndsAtMillis = active.restEndsAt?.toEpochMilli(),

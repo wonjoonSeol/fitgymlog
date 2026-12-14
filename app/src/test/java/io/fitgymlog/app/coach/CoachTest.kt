@@ -12,6 +12,7 @@ import io.fitgymlog.app.model.SetType
 import io.fitgymlog.app.model.WeightUnit
 import io.fitgymlog.app.model.WorkoutSet
 import io.fitgymlog.app.ui.exercise.ProgressMetric
+import io.fitgymlog.app.workout.GymWeights
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
@@ -28,6 +29,8 @@ import org.junit.Test
 
 class CoachTest {
     private val today = LocalDate.parse("2026-10-22")
+    private val kgGym = GymWeights(WeightUnit.KG, 1.0)
+    private val lbGym = GymWeights(WeightUnit.LB, 2.5)
     private val done = Instant.parse("2026-10-19T10:00:00Z")
     private val squat = Exercise("squat_barbell", "Squat (Barbell)", ExerciseKind.WEIGHT_REPS, ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT, Equipment.BARBELL)
     private val bench = squat.copy(id = "bench_press_barbell")
@@ -74,7 +77,7 @@ class CoachTest {
             """{"targets":[{"id":"squat_barbell","weightKg":100,"reps":10,"note":"무릎 때문에 그대로"},{"id":"ghost","weightKg":5,"reps":5,"note":"x"},{"id":"bench_press_barbell","weightKg":null,"reps":1,"note":"x"}]}""",
         )
 
-        val targets = Coach.targets(model, profile, plan, WeightUnit.KG, today).associateBy { it.exerciseId }
+        val targets = Coach.targets(model, profile, plan, kgGym, today).associateBy { it.exerciseId }
 
         assertEquals(setOf("squat_barbell", "bench_press_barbell", "bicep_curl_dumbbell"), targets.keys)
         assertEquals(65.0, targets.getValue("squat_barbell").weightKg!!, 0.0)
@@ -90,7 +93,7 @@ class CoachTest {
     fun `an exercise the model leaves out keeps the rule target, not last time's weight`() = runTest {
         val withRow = plan + planned(row, "바벨 로우", fives(60.0, 5, 5, 5, 5, 5))
 
-        val targets = Coach.targets(Recorder("""{"targets":[]}"""), profile, withRow, WeightUnit.KG, today).associateBy { it.exerciseId }
+        val targets = Coach.targets(Recorder("""{"targets":[]}"""), profile, withRow, kgGym, today).associateBy { it.exerciseId }
 
         assertEquals(62.5, targets.getValue("bent_over_row_barbell").weightKg!!, 0.0)
         assertEquals(60.0, targets.getValue("bent_over_row_barbell").lastWeightKg!!, 0.0)
@@ -102,7 +105,7 @@ class CoachTest {
     fun `when the model lists an exercise twice its last entry counts`() = runTest {
         val model = Recorder("""{"targets":[{"id":"squat_barbell","weightKg":60,"reps":5,"note":"first"},{"id":"squat_barbell","weightKg":65,"reps":5,"note":"second"}]}""")
 
-        val squatTarget = Coach.targets(model, profile, plan, WeightUnit.KG, today).first()
+        val squatTarget = Coach.targets(model, profile, plan, kgGym, today).first()
 
         assertEquals(65.0, squatTarget.weightKg!!, 0.0)
         assertEquals("second", squatTarget.note)
@@ -114,7 +117,7 @@ class CoachTest {
             {"targets":[{"id":"squat_barbell","weightKg":64.1,"reps":5,"note":"ok"}]}
             ```""")
 
-        assertEquals(65.0, Coach.targets(model, profile, plan, WeightUnit.KG, today).first().weightKg!!, 0.0)
+        assertEquals(65.0, Coach.targets(model, profile, plan, kgGym, today).first().weightKg!!, 0.0)
     }
 
     @Test
@@ -123,20 +126,20 @@ class CoachTest {
         val passed = listOf(planned(squat, "스쿼트", fives(61.25, 5, 5, 5)))
         fun reply(kg: Double) = Recorder("""{"targets":[{"id":"squat_barbell","weightKg":$kg,"reps":5,"note":"ok"}]}""")
 
-        assertEquals(61.25, Coach.targets(Recorder("""{"targets":[]}"""), profile, missed, WeightUnit.KG, today).single().weightKg!!, 0.0)
-        assertEquals(63.75, Coach.targets(Recorder("""{"targets":[]}"""), profile, passed, WeightUnit.KG, today).single().weightKg!!, 0.0)
-        assertEquals(63.75, Coach.targets(reply(64.0), profile, passed, WeightUnit.KG, today).single().weightKg!!, 0.0)
-        assertEquals(66.25, Coach.targets(reply(66.25), profile, passed, WeightUnit.KG, today).single().weightKg!!, 0.0)
-        assertEquals(66.25, Coach.targets(reply(67.5), profile, passed, WeightUnit.KG, today).single().weightKg!!, 0.0)
-        assertEquals(63.75, Coach.ruleOnly(passed, WeightUnit.KG).single().weightKg!!, 0.0)
+        assertEquals(61.25, Coach.targets(Recorder("""{"targets":[]}"""), profile, missed, kgGym, today).single().weightKg!!, 0.0)
+        assertEquals(63.75, Coach.targets(Recorder("""{"targets":[]}"""), profile, passed, kgGym, today).single().weightKg!!, 0.0)
+        assertEquals(63.75, Coach.targets(reply(64.0), profile, passed, kgGym, today).single().weightKg!!, 0.0)
+        assertEquals(66.25, Coach.targets(reply(66.25), profile, passed, kgGym, today).single().weightKg!!, 0.0)
+        assertEquals(66.25, Coach.targets(reply(67.5), profile, passed, kgGym, today).single().weightKg!!, 0.0)
+        assertEquals(63.75, Coach.ruleOnly(passed, kgGym).single().weightKg!!, 0.0)
     }
 
     @Test
     fun `the rule reads the routine's planned reps, so a curl done at twelve climbs from its plan of ten instead of repeating`() {
         val curls = listOf(PastSession(today.minusDays(3), sets(12.0, 12, 12, 12, 12)))
 
-        val routine = Coach.ruleOnly(listOf(Planned(curl, "덤벨 컬", curls, plannedReps = 10)), WeightUnit.KG).single()
-        val loose = Coach.ruleOnly(listOf(Planned(curl, "덤벨 컬", curls)), WeightUnit.KG).single()
+        val routine = Coach.ruleOnly(listOf(Planned(curl, "덤벨 컬", curls, plannedReps = 10)), kgGym).single()
+        val loose = Coach.ruleOnly(listOf(Planned(curl, "덤벨 컬", curls)), kgGym).single()
 
         assertEquals(TargetReason.MORE_REPS, routine.reason)
         assertEquals(13, routine.reps)
@@ -149,7 +152,7 @@ class CoachTest {
         val highReps = listOf(planned(pushUp, "푸시업", sets(null, 40, 40, 40)))
         val model = Recorder("""{"targets":[{"id":"push_up","weightKg":null,"reps":50,"note":"ok"}]}""")
 
-        val target = Coach.targets(model, profile, highReps, WeightUnit.KG, today).single()
+        val target = Coach.targets(model, profile, highReps, kgGym, today).single()
 
         assertEquals(41, target.reps)
         assertNull(target.weightKg)
@@ -159,7 +162,7 @@ class CoachTest {
     fun `the request carries the rule limits, the reply shape, the notes and the app language, but not exercises with nothing to set`() = runTest {
         val model = Recorder("""{"targets":[]}""")
 
-        Coach.targets(model, profile, plan, WeightUnit.KG, today)
+        Coach.targets(model, profile, plan, kgGym, today)
 
         val (messages, schema) = model.calls.single()
         assertEquals("targets", schema)
@@ -174,7 +177,7 @@ class CoachTest {
             listOf("62.5", "5", "3", "7", "47.5", "65.0", "2.5", "60.0"),
             listOf("weightKg", "reps", "minReps", "maxReps", "minKg", "maxKg", "stepKg", "lastKg").map { rule.getValue(it).jsonPrimitive.content },
         )
-        Coach.targets(model, profile.copy(language = "en"), plan, WeightUnit.KG, today)
+        Coach.targets(model, profile.copy(language = "en"), plan, kgGym, today)
         assertTrue(model.calls.last().first.first().content.contains("write in English"))
     }
 
@@ -190,7 +193,7 @@ class CoachTest {
             planned(dip, "웨이티드 딥스", sets(10.0, 8, 8)),
         )
 
-        Coach.targets(model, profile, pounds, WeightUnit.LB, today)
+        Coach.targets(model, profile, pounds, lbGym, today)
 
         val payload = payloadOf(model)
         val recent = payload.getValue("exercises").jsonArray.map { it.jsonObject.getValue("recent").jsonArray.single().jsonObject.getValue("sets").jsonPrimitive.content }
@@ -202,18 +205,18 @@ class CoachTest {
     fun `the preview is the request today's targets send, and empty when nothing would be sent`() = runTest {
         val model = Recorder("""{"targets":[]}""")
 
-        Coach.targets(model, profile, plan, WeightUnit.KG, today)
-        val preview = Json.parseToJsonElement(Coach.preview(profile, plan, WeightUnit.KG, today)!!).jsonArray
+        Coach.targets(model, profile, plan, kgGym, today)
+        val preview = Json.parseToJsonElement(Coach.preview(profile, plan, kgGym, today)!!).jsonArray
 
         assertEquals(model.calls.single().first.map { it.role to it.content }, preview.map { it.jsonObject.getValue("role").jsonPrimitive.content to it.jsonObject.getValue("content").jsonPrimitive.content })
-        assertNull(Coach.preview(profile, listOf(plan.last()), WeightUnit.KG, today))
+        assertNull(Coach.preview(profile, listOf(plan.last()), kgGym, today))
     }
 
     @Test
     fun `with nothing to set the model is not asked at all`() = runTest {
         val model = Recorder("not called")
 
-        Coach.targets(model, profile, listOf(plan.last()), WeightUnit.KG, today)
+        Coach.targets(model, profile, listOf(plan.last()), kgGym, today)
 
         assertTrue(model.calls.isEmpty())
     }
@@ -222,9 +225,9 @@ class CoachTest {
     fun `a reply that is not JSON, or says nothing, is reported as a bad reply`() = runTest {
         val workout = PastWorkout(today, listOf(Done("스쿼트", ExerciseKind.WEIGHT_REPS, fives(60.0, 5))))
 
-        assertEquals(CoachFailure.BAD_REPLY, failureOf { Coach.targets(Recorder("Sorry, I can't help with that."), profile, plan, WeightUnit.KG, today) })
+        assertEquals(CoachFailure.BAD_REPLY, failureOf { Coach.targets(Recorder("Sorry, I can't help with that."), profile, plan, kgGym, today) })
         assertEquals(CoachFailure.BAD_REPLY, failureOf { Coach.review(Recorder("""{"answer":"Good"}"""), profile, workout, emptyList(), WeightUnit.KG, "w-1", withFood = false) })
-        assertEquals(CoachFailure.BAD_REPLY, failureOf { Coach.chat(Recorder("""{"answer":"Do 3x5"}"""), profile, emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "") })
+        assertEquals(CoachFailure.BAD_REPLY, failureOf { Coach.chat(Recorder("""{"answer":"Do 3x5"}"""), profile, emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "") })
         assertEquals(CoachFailure.BAD_REPLY, failureOf { Coach.summarize(Recorder("""{"summary":"  "}"""), profile, "before", emptyList()) { it } })
     }
 
@@ -424,7 +427,7 @@ class CoachTest {
         val model = Recorder("""{"reply":"ok","changes":[],"remember":[]}""")
         val body = listOf(BodyMeasurement("2026-10-01", weightKg = 81.0), BodyMeasurement("2026-10-20", weightKg = 79.5, bodyFatPercent = 18.0, skeletalMuscleKg = 35.0, visceralFatLevel = 7))
 
-        Coach.chat(model, profile.copy(body = body), emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "")
+        Coach.chat(model, profile.copy(body = body), emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "")
 
         val sent = contextOf(model).getValue("bodyMeasurements").jsonArray.map { it.jsonObject }
         assertEquals(listOf("2026-10-01", "2026-10-20"), sent.map { it.getValue("date").jsonPrimitive.content })
@@ -439,7 +442,7 @@ class CoachTest {
 
         val inApp = listOf(NamedExercise(squat, "스쿼트"), NamedExercise(hipThrust, "Hip Thrust"))
 
-        Coach.chat(model, profile, emptyList(), "what should I add?", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "", exercisesInApp = inApp)
+        Coach.chat(model, profile, emptyList(), "what should I add?", emptyList(), emptyList(), kgGym, today, earlier = "", exercisesInApp = inApp)
 
         assertEquals(listOf("스쿼트", "Hip Thrust"), contextOf(model).getValue("exercisesInApp").jsonArray.map { it.jsonPrimitive.content })
         assertTrue(model.calls.single().first.first().content.contains("New exercise"))
@@ -457,7 +460,7 @@ class CoachTest {
         )
         val inApp = listOf(NamedExercise(squat, "스쿼트"), NamedExercise(hipThrust, "Hip Thrust"), NamedExercise(gluteBridge, "hip thrust"), NamedExercise(treadmill, "Treadmill"))
 
-        val turn = Coach.chat(model, profile, emptyList(), "뭘 더 할까요?", plan, emptyList(), WeightUnit.KG, today, earlier = "", exercisesInApp = inApp)
+        val turn = Coach.chat(model, profile, emptyList(), "뭘 더 할까요?", plan, emptyList(), kgGym, today, earlier = "", exercisesInApp = inApp)
 
         assertEquals(
             listOf(
@@ -481,7 +484,7 @@ class CoachTest {
         )
         val withCardio = plan + Planned(treadmill, "트레드밀", emptyList())
 
-        val turn = Coach.chat(model, profile, emptyList(), "시간이 없어요", withCardio, emptyList(), WeightUnit.KG, today, earlier = "")
+        val turn = Coach.chat(model, profile, emptyList(), "시간이 없어요", withCardio, emptyList(), kgGym, today, earlier = "")
 
         assertEquals(
             listOf(
@@ -505,7 +508,7 @@ class CoachTest {
             changes = listOf(Change("squat_barbell", 55.0, 5, applied = true, restSeconds = 180), Change("bench_press_barbell", action = ChangeAction.REMOVE)),
         )
 
-        Coach.chat(model, profile, listOf(ChatTurn(true, "무릎이 아파요", at = 1), offered), "고마워요", running, emptyList(), WeightUnit.KG, today, earlier = "")
+        Coach.chat(model, profile, listOf(ChatTurn(true, "무릎이 아파요", at = 1), offered), "고마워요", running, emptyList(), kgGym, today, earlier = "")
 
         val treadmillToday = contextOf(model).getValue("todaysWorkout").jsonArray.map { it.jsonObject }.single { it.getValue("id").jsonPrimitive.content == "treadmill" }
         assertEquals("600s 8.5km/h level 5 done, 600s", treadmillToday.getValue("today").jsonPrimitive.content)
@@ -526,8 +529,8 @@ class CoachTest {
             Planned(bench, "벤치 프레스", emptyList(), today = listOf(WorkoutSet(weightKg = 40.0, reps = 5, completedAt = at("10:01:00")))),
         )
 
-        Coach.chat(resting, profile, emptyList(), "얼마나 쉬어요?", supersetted, emptyList(), WeightUnit.KG, today, earlier = "", inProgress = InProgress(minutes = 42, restLeftSeconds = 75))
-        Coach.chat(lifting, profile, emptyList(), "얼마나 쉬어요?", supersetted, emptyList(), WeightUnit.KG, today, earlier = "", inProgress = InProgress(minutes = 43))
+        Coach.chat(resting, profile, emptyList(), "얼마나 쉬어요?", supersetted, emptyList(), kgGym, today, earlier = "", inProgress = InProgress(minutes = 42, restLeftSeconds = 75))
+        Coach.chat(lifting, profile, emptyList(), "얼마나 쉬어요?", supersetted, emptyList(), kgGym, today, earlier = "", inProgress = InProgress(minutes = 43))
 
         val context = contextOf(resting)
         val (squatJson, benchJson) = context.getValue("todaysWorkout").jsonArray.map { it.jsonObject }
@@ -551,7 +554,7 @@ class CoachTest {
         )
         val withCardio = plan + Planned(treadmill, "트레드밀", emptyList())
 
-        val turn = Coach.chat(model, profile, emptyList(), "더 쉬고 싶어요", withCardio, emptyList(), WeightUnit.KG, today, earlier = "", exercisesInApp = listOf(NamedExercise(hipThrust, "Hip Thrust")))
+        val turn = Coach.chat(model, profile, emptyList(), "더 쉬고 싶어요", withCardio, emptyList(), kgGym, today, earlier = "", exercisesInApp = listOf(NamedExercise(hipThrust, "Hip Thrust")))
 
         assertEquals(
             listOf(
@@ -571,8 +574,8 @@ class CoachTest {
         val resting = Recorder(reply)
         val started = Recorder(reply)
 
-        val outside = Coach.chat(resting, profile, emptyList(), "오늘 뭐 해요?", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "", exercisesInApp = inApp, inProgress = null)
-        val inside = Coach.chat(started, profile, emptyList(), "오늘 뭐 해요?", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "", exercisesInApp = inApp, inProgress = InProgress(minutes = 0))
+        val outside = Coach.chat(resting, profile, emptyList(), "오늘 뭐 해요?", emptyList(), emptyList(), kgGym, today, earlier = "", exercisesInApp = inApp, inProgress = null)
+        val inside = Coach.chat(started, profile, emptyList(), "오늘 뭐 해요?", emptyList(), emptyList(), kgGym, today, earlier = "", exercisesInApp = inApp, inProgress = InProgress(minutes = 0))
 
         assertEquals(emptyList<Change>(), outside.changes)
         assertEquals(listOf(Change("squat_barbell", action = ChangeAction.ADD, sets = 5, reps = 5)), inside.changes)
@@ -591,7 +594,7 @@ class CoachTest {
                 {"id":"bench_press_barbell","weightKg":null,"reps":null}],"remember":[]}""",
         )
 
-        val turn = Coach.chat(model, profile, emptyList(), "무릎이 아파요", plan, emptyList(), WeightUnit.KG, today, earlier = "")
+        val turn = Coach.chat(model, profile, emptyList(), "무릎이 아파요", plan, emptyList(), kgGym, today, earlier = "")
 
         assertEquals("오늘은 가볍게", turn.text)
         assertEquals(listOf(Change("squat_barbell", 47.5, 5)), turn.changes)
@@ -611,7 +614,7 @@ class CoachTest {
                 {"key":"goals/squat","text":"   ","forget":false}]}""",
         )
 
-        val turn = Coach.chat(model, profile, emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "")
+        val turn = Coach.chat(model, profile, emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "")
 
         assertEquals(
             listOf(
@@ -627,7 +630,7 @@ class CoachTest {
     fun `with sharing off no note is sent, but an offer still knows the note it replaces`() = runTest {
         val model = Recorder("""{"reply":"ok","changes":[],"remember":[{"key":"health/left-knee","text":"Knee fine","forget":false}]}""")
 
-        val turn = Coach.chat(model, profile.copy(shareNotes = false), emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "")
+        val turn = Coach.chat(model, profile.copy(shareNotes = false), emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "")
 
         assertEquals(emptyList<String>(), contextOf(model).getValue("notes").jsonArray.toList())
         assertEquals(listOf(Remember("health/left-knee", "Knee fine", previous = "Left knee sore")), turn.remember)
@@ -637,7 +640,7 @@ class CoachTest {
     fun `an offer that repeats a stored note word for word is dropped`() = runTest {
         val model = Recorder("""{"reply":"ok","changes":[],"remember":[{"key":"health/left-knee","text":"Left knee sore","forget":false}]}""")
 
-        assertEquals(emptyList<Remember>(), Coach.chat(model, profile, emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "").remember)
+        assertEquals(emptyList<Remember>(), Coach.chat(model, profile, emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "").remember)
     }
 
     @Test
@@ -645,7 +648,7 @@ class CoachTest {
         val model = Recorder("""{"reply":"ok","changes":[],"remember":[]}""")
         val history = listOf(ChatTurn(fromUser = false, text = "old reply", at = 1), ChatTurn(true, "a", at = 2), ChatTurn(false, "x", at = 3), ChatTurn(true, "b", at = 4))
 
-        Coach.chat(model, profile, history, "c", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "")
+        Coach.chat(model, profile, history, "c", emptyList(), emptyList(), kgGym, today, earlier = "")
 
         val context = contextOf(model)
         assertEquals("build", context.getValue("goal").jsonPrimitive.content)
@@ -728,7 +731,7 @@ class CoachTest {
                 {"key":"food/pork","text":"No pork","forget":false,"days":null}]}""",
         )
 
-        val turn = Coach.chat(model, profile.copy(memories = emptyList()), emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "")
+        val turn = Coach.chat(model, profile.copy(memories = emptyList()), emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "")
 
         assertEquals(listOf(14, 90, 1, null), turn.remember.map { it.days })
     }
@@ -738,7 +741,7 @@ class CoachTest {
         val model = Recorder("""{"reply":"ok","changes":[],"remember":[]}""")
         val history = (1..40L).map { ChatTurn(fromUser = it % 2 == 1L, text = "m$it", at = it) }
 
-        Coach.chat(model, profile, history, "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "")
+        Coach.chat(model, profile, history, "hi", emptyList(), emptyList(), kgGym, today, earlier = "")
 
         val sent = model.calls.single().first.drop(1).dropLast(1).map { it.content }
         assertEquals((11..40).map { "m$it" }, sent)
@@ -759,7 +762,7 @@ class CoachTest {
         val summary = Coach.summarize(summarizer, profile, "Knee sore last week.", listOf(ChatTurn(true, "Can I run?", at = 1))) { it }
         val chatter = Recorder("""{"reply":"ok","changes":[],"remember":[]}""")
 
-        Coach.chat(chatter, profile, emptyList(), "hi", emptyList(), emptyList(), WeightUnit.KG, today, earlier = "Knee sore last week.")
+        Coach.chat(chatter, profile, emptyList(), "hi", emptyList(), emptyList(), kgGym, today, earlier = "Knee sore last week.")
 
         assertEquals(600, summary.length)
         val summarizerPayload = payloadOf(summarizer)

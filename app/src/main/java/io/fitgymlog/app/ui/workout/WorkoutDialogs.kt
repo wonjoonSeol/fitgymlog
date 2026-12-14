@@ -86,7 +86,7 @@ internal fun SetEditorSheet(
                 initialKg = set.weightKg ?: lastTime?.weightKg,
                 previousKg = lastTime?.weightKg,
                 equipment = info.equipment,
-                unit = settings.unit,
+                gym = settings.gym,
                 bar = settings.bar,
                 laterSetsMatch = later.isNotEmpty() && later.all { it.weightKg == set.weightKg },
                 onBarChange = { bar ->

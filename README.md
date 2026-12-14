@@ -9,7 +9,8 @@ Guide and screenshots: https://wonjoonseol.github.io/fitgymlog/ (한국어: http
 Download: [latest release](https://github.com/wonjoonSeol/fitgymlog/releases/latest)
 
 - Band remote through the music controls, and a rest-over buzz on the wrist
-- Plate-by-plate weight entry and a reps number pad
+- Weight typed in or loaded plate by plate, with only the plates your gym has (its smallest weight step is a setting), and
+  a reps number pad
 - A rest timer that keeps counting once the rest is over, so the phone and the watch show how long you actually rested until
   the next set
 - Cardio in minutes (treadmill with speed and incline, stair machine, bike, rower with distance), planned in routines, each saved to

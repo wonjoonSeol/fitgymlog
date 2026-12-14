@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import io.fitgymlog.app.model.WeightUnit
+import io.fitgymlog.app.workout.GymWeights
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,8 @@ data class Settings(
     val wrist: WristDevice = WristDevice.FIT_BAND,
     val barKg: Double = 20.0,
     val barLb: Double = 45.0,
+    val smallestKg: Double = 1.0,
+    val smallestLb: Double = 2.5,
     val bandGuideDismissed: Boolean = false,
     val playVideosInApp: Boolean = true,
     val askEffort: Boolean = true,
@@ -41,6 +44,8 @@ data class Settings(
 
     /** Bar weight in the unit the user enters weights in. */
     val bar: Double get() = if (unit == WeightUnit.KG) barKg else barLb
+
+    val gym: GymWeights get() = GymWeights(unit, if (unit == WeightUnit.KG) smallestKg else smallestLb)
 }
 
 class SettingsRepository(context: Context) {
@@ -67,6 +72,8 @@ class SettingsRepository(context: Context) {
             putString(WRIST, next.wrist.name)
             putFloat(BAR_KG, next.barKg.toFloat())
             putFloat(BAR_LB, next.barLb.toFloat())
+            putFloat(SMALLEST_KG, next.smallestKg.toFloat())
+            putFloat(SMALLEST_LB, next.smallestLb.toFloat())
             putBoolean(BAND_GUIDE_DISMISSED, next.bandGuideDismissed)
             putBoolean(PLAY_VIDEOS_IN_APP, next.playVideosInApp)
             putBoolean(ASK_EFFORT, next.askEffort)
@@ -94,6 +101,8 @@ class SettingsRepository(context: Context) {
                 ?: if (prefs.getBoolean(BAND_REMOTE, true)) WristDevice.FIT_BAND else WristDevice.OFF,
             barKg = prefs.getFloat(BAR_KG, defaults.barKg.toFloat()).toDouble(),
             barLb = prefs.getFloat(BAR_LB, defaults.barLb.toFloat()).toDouble(),
+            smallestKg = prefs.getFloat(SMALLEST_KG, defaults.smallestKg.toFloat()).toDouble(),
+            smallestLb = prefs.getFloat(SMALLEST_LB, defaults.smallestLb.toFloat()).toDouble(),
             bandGuideDismissed = prefs.getBoolean(BAND_GUIDE_DISMISSED, defaults.bandGuideDismissed),
             playVideosInApp = prefs.getBoolean(PLAY_VIDEOS_IN_APP, defaults.playVideosInApp),
             askEffort = prefs.getBoolean(ASK_EFFORT, defaults.askEffort),
@@ -118,6 +127,8 @@ class SettingsRepository(context: Context) {
         const val WRIST = "wrist_device"
         const val BAR_KG = "bar_kg"
         const val BAR_LB = "bar_lb"
+        const val SMALLEST_KG = "smallest_kg"
+        const val SMALLEST_LB = "smallest_lb"
         const val BAND_GUIDE_DISMISSED = "band_guide_dismissed"
         const val PLAY_VIDEOS_IN_APP = "play_videos_in_app"
         const val ASK_EFFORT = "ask_effort"
